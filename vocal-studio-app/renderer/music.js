@@ -453,3 +453,278 @@ function lyricsFrame(track, posMs) {
   lyr.flash *= 0.9;
   document.querySelector("#lyFlash").style.opacity = lyr.flash > 0.01 ? lyr.flash.toFixed(3) : "0";
 }
+
+/* ——— Paroles façon mod Minecraft « Show the Lyrics » : des lignes en 3D entre les avatars ——— */
+const mcly = { idx: -9, key: null, n: 0 };
+const overlap = (a, b) => Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left)) * Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));
+// Place la ligne au hasard sur l'écran, là où elle ne touche ni les avatars, ni le lecteur, ni la barre du bas.
+// S'il n'y a aucune place libre, on prend celle qui en recouvre le moins (et les avatars restent au-dessus).
+// keep : garde la place actuelle si elle est toujours libre. Rend la surface recouverte.
+function placeLyric(line, keep) {
+  const host = line.parentElement.getBoundingClientRect();
+  const w = line.offsetWidth, h = line.offsetHeight;
+  // En mode bousculade, seuls ceux qui parlent sont à éviter : les autres se feront pousser
+  const tileEls = [...tiles.values()].filter((t) => !S.lyricsPush || heard(t.data)).map((t) => t.el);
+  const avoid = [...tileEls, ...document.querySelectorAll("#music:not([hidden]), .dock")].map((e) => e.getBoundingClientRect()).filter((r) => r.width);
+  const cost = (x, y) => { const r = { left: host.left + x, top: host.top + y, right: host.left + x + w, bottom: host.top + y + h }; return avoid.reduce((s, a) => s + overlap(r, a), 0); };
+  if (keep && line.dataset.x) { const c = cost(+line.dataset.x, +line.dataset.y); if (!c) return 0; }
+  let best = null, bestCost = Infinity;
+  for (let i = 0; i < 60 && bestCost > 0; i++) {
+    const x = 16 + Math.random() * Math.max(0, host.width - w - 32);
+    const y = 16 + Math.random() * Math.max(0, host.height - h - 32);
+    const c = cost(x, y);
+    if (c < bestCost) { best = { x, y }; bestCost = c; }
+  }
+  line.dataset.x = best.x; line.dataset.y = best.y;
+  line.style.left = best.x + "px"; line.style.top = best.y + "px";
+  return bestCost;
+}
+
+// Coupe une ligne trop longue en morceaux de 5 mots au plus, de tailles égales, pour qu'elle reste lisible
+const MC_MAX_WORDS = 5;
+function lyricChunks(text) {
+  const w = text.split(/\s+/).filter(Boolean);
+  const n = Math.ceil(w.length / MC_MAX_WORDS) || 1, size = Math.ceil(w.length / n);
+  return Array.from({ length: n }, (_, i) => w.slice(i * size, (i + 1) * size).join(" "));
+}
+
+// Bousculade : la ligne pousse les avatars qui ne parlent pas, et celui qui parle pousse la ligne.
+// Chaque élément a une position cible (calculée depuis sa place d'origine, donc stable d'une image à l'autre)
+// et un ressort amorti qui l'y emmène : pas de saccades. La cible d'un avatar est le plus petit écart qui le sort
+// de la ligne, en évitant les autres avatars et les bords. Tout passe par la propriété « translate ».
+const PUSH_MARGIN = 14;
+const pushed = new Map(); // élément → { x, y, vx, vy, tx, ty }
+const shiftRect = (r, x, y) => ({ left: r.left + x, top: r.top + y, right: r.right + x, bottom: r.bottom + y });
+// Les 4 écarts (gauche, droite, haut, bas) qui sortent « r » du rectangle « o » avec une marge
+function clearances(r, o, m) {
+  return [
+    { x: o.left - m - r.right, y: 0 }, { x: o.right + m - r.left, y: 0 },
+    { x: 0, y: o.top - m - r.bottom }, { x: 0, y: o.bottom + m - r.top },
+  ];
+}
+// Meilleur écart : le plus court, en pénalisant fort ceux qui recouvrent un autre avatar ou sortent de l'écran
+function bestPush(base, obstacle, others, bounds, m) {
+  let best = null, bestCost = Infinity;
+  for (const d of clearances(base, obstacle, m)) {
+    const r = shiftRect(base, d.x, d.y);
+    let cost = Math.hypot(d.x, d.y);
+    for (const o of others) cost += overlap(r, o) * 0.05;
+    const out = Math.max(0, bounds.left - r.left) + Math.max(0, r.right - bounds.right) + Math.max(0, bounds.top - r.top) + Math.max(0, r.bottom - bounds.bottom);
+    cost += out * 20;
+    if (cost < bestCost) { best = d; bestCost = cost; }
+  }
+  return best;
+}
+// Ressort amorti vers la cible (≈ 0,5 s, sans rebond) ; rend vrai tant que ça bouge
+function spring(p) {
+  p.vx = (p.vx + (p.tx - p.x) * 0.1) * 0.62;
+  p.vy = (p.vy + (p.ty - p.y) * 0.1) * 0.62;
+  p.x += p.vx; p.y += p.vy;
+  return Math.abs(p.tx - p.x) + Math.abs(p.ty - p.y) + Math.abs(p.vx) + Math.abs(p.vy) > 0.2;
+}
+const pushState = (el) => pushed.get(el) || { x: 0, y: 0, vx: 0, vy: 0, tx: 0, ty: 0 };
+
+function mcPushFrame(line) {
+  const live = line && !line.classList.contains("out") ? line : null;
+  const bounds = document.querySelector("#mcLyrics").getBoundingClientRect();
+  const list = [...tiles.values()].filter((t) => t.el.isConnected).map((t) => {
+    const st = pushState(t.el), r = t.el.getBoundingClientRect();
+    return { t, el: t.el, st, base: shiftRect(r, -st.x, -st.y), talk: heard(t.data), ok: r.width > 0 };
+  }).filter((a) => a.ok);
+  let lyr = null;
+  if (live) {
+    const lst = pushState(live), r = live.getBoundingClientRect();
+    const base = shiftRect(r, -lst.x, -lst.y);
+    // Ceux qui parlent poussent la ligne : on cumule les écarts nécessaires (la ligne garde sa cible tant qu'il le faut)
+    let tx = 0, ty = 0;
+    for (const a of list) {
+      if (!a.talk) continue;
+      const cur = shiftRect(base, tx, ty);
+      if (overlap(cur, a.base) <= 0) continue;
+      const others = list.filter((b) => b.talk && b !== a).map((b) => b.base);
+      const d = bestPush(cur, a.base, others, bounds, PUSH_MARGIN);
+      tx += d.x; ty += d.y;
+    }
+    lst.tx = tx; lst.ty = ty;
+    lyr = { el: live, st: lst, rect: shiftRect(base, tx, ty) };
+  }
+  // Les autres s'écartent de la ligne, en évitant les avatars (à leur place d'arrivée) et les bords
+  for (const a of list) {
+    if (a.talk || !lyr || overlap(a.base, lyr.rect) <= 0) { a.st.tx = 0; a.st.ty = 0; continue; }
+    const others = list.filter((b) => b !== a).map((b) => shiftRect(b.base, b.st.tx, b.st.ty));
+    const d = bestPush(a.base, lyr.rect, others, bounds, PUSH_MARGIN);
+    a.st.tx = d.x; a.st.ty = d.y;
+  }
+  const move = (el, st) => {
+    if (spring(st)) { pushed.set(el, st); el.style.translate = `${st.x.toFixed(1)}px ${st.y.toFixed(1)}px`; }
+    else if (st.tx || st.ty) { st.x = st.tx; st.y = st.ty; st.vx = st.vy = 0; pushed.set(el, st); el.style.translate = `${st.x}px ${st.y}px`; }
+    else if (pushed.has(el)) { pushed.delete(el); el.style.translate = ""; }
+  };
+  for (const a of list) move(a.el, a.st);
+  if (lyr) move(lyr.el, lyr.st);
+  // Avatars partis du salon : on oublie leur poussée
+  for (const el of pushed.keys()) if (!el.isConnected) pushed.delete(el);
+}
+
+function mcLyricsFrame(track, posMs) {
+  const box = document.querySelector("#mcLyrics");
+  const on = !!(track && track.playing);
+  if (box.hidden === on) box.hidden = !on;
+  if (S.lyricsPush || pushed.size) mcPushFrame(on && S.lyricsPush ? box.querySelector(".mcly-line:not(.out)") : null);
+  if (!on) { mcly.idx = -9; return; }
+  box.style.setProperty("--lys", S.lyricsSize || 1);
+  ensureLyrics(track);
+  let idx = -1;
+  // Un peu d'avance : la ligne finit d'apparaître au moment où elle est chantée (position du lecteur un peu en retard + animation)
+  const lead = 250;
+  if (lyr.status === "ok") for (let i = 0; i < lyr.lines.length && lyr.lines[i].t <= posMs + lead; i++) idx = i;
+  const cur = box.querySelector(".mcly-line:not(.out)");
+  // Les avatars bougent : de temps en temps, on vérifie que la ligne n'est pas passée dessous
+  if (cur && !S.lyricsPush && ++mcly.n % 20 === 0) placeLyric(cur, true);
+  // Ligne longue : ses morceaux défilent l'un après l'autre pendant la durée de la ligne
+  let text = "", partMs = 2000;
+  if (idx >= 0) {
+    const parts = lyricChunks(lyr.lines[idx].text);
+    const t0 = lyr.lines[idx].t, t1 = idx + 1 < lyr.lines.length ? lyr.lines[idx + 1].t : t0 + 4000;
+    const c = Math.min(parts.length - 1, Math.max(0, Math.floor((posMs + lead - t0) / ((t1 - t0) / parts.length))));
+    text = parts[c];
+    partMs = (t1 - t0) / parts.length;
+    idx = idx * 100 + c;
+  }
+  if (idx === mcly.idx && lyr.key === mcly.key) return;
+  mcly.idx = idx; mcly.key = lyr.key;
+  box.querySelectorAll(".mcly-line").forEach((old) => { old.classList.add("out"); setTimeout(() => old.remove(), 250); });
+  if (!text) return;
+  const line = buildLyricLine(text, S.lyricsFx, partMs);
+  box.appendChild(line);
+  placeLyric(line, false);
+}
+
+/* ——— Styles des paroles ———
+   id (classe fx-<id> dans lyrics.css), nom affiché, police Google chargée à la demande, et si la ligne est
+   découpée lettre par lettre (<u> dans chaque mot <i>). Les boutons du réglage sont créés à partir de cette liste. */
+const LYRIC_FX = [
+  ["relief", "Relief"], ["ghost", "Fantôme", "Bungee"], ["stage", "Scène", "Anton"],
+  ["neon", "Néon", "Tilt Neon", 1], ["fire", "Feu", "Bungee", 1], ["explode", "Explosion", null, 1],
+  ["bubble", "Bulles", "Fredoka", 1], ["tornado", "Tornade", null, 1], ["disco", "Disco", "Righteous"],
+  ["longshadow", "Ombre longue", "Archivo Black"], ["tunnel", "Tunnel", "Archivo Black"], ["kinetic", "Cinétique", "Anton"],
+  ["smoke", "Fumée", "Syne"], ["origami", "Origami", "Rubik"], ["stickers", "Stickers", "Rubik"],
+  ["speed", "Vitesse", "Archivo Black"], ["volume", "Volume 3D", "Archivo Black"], ["outline", "Contour", "Archivo Black"],
+  ["synthwave", "Synthwave", "Monoton"], ["led", "LED", "Rubik"],
+].map(([id, label, font, letters]) => ({ id, label, font, letters: !!letters }));
+
+(function lyricFxButtons() {
+  const seg = document.querySelector("#lyricsFxSeg");
+  if (!seg) return;
+  seg.textContent = "";
+  for (const f of [...LYRIC_FX, { id: "mix", label: "Mélange" }]) {
+    const b = document.createElement("button");
+    b.dataset.v = f.id;
+    b.textContent = f.label;
+    seg.appendChild(b);
+  }
+  // Cases du Mélange : créées à l'ouverture (les réglages S ne sont chargés qu'après ce fichier)
+  const box = document.querySelector("#lyricsMixBox"), list = document.querySelector("#lyricsMixList");
+  box?.addEventListener("toggle", () => {
+    if (!box.open) return;
+    list.textContent = "";
+    for (const f of LYRIC_FX) {
+      const l = document.createElement("label");
+      const c = document.createElement("input");
+      c.type = "checkbox";
+      c.checked = !(S.lyricsMixOff || []).includes(f.id);
+      c.onchange = () => {
+        const off = new Set(S.lyricsMixOff || []);
+        if (c.checked) off.delete(f.id); else off.add(f.id);
+        S.lyricsMixOff = [...off];
+        apply();
+      };
+      l.append(c, " " + f.label);
+      list.appendChild(l);
+    }
+  });
+})();
+
+const rnd = (a) => (Math.random() * 2 - 1) * a;
+
+// Construit une ligne (élément .mcly-line) pour le style choisi ; « mix » ou inconnu = un style au hasard
+function buildLyricLine(text, fxId, partMs) {
+  // Mélange : un style au hasard, jamais deux fois de suite le même
+  // Style inconnu (retiré depuis) : Relief ; « mix » : au hasard
+  let fx = LYRIC_FX.find((f) => f.id === fxId) || (fxId === "mix" ? null : LYRIC_FX[0]);
+  if (!fx) {
+    // Mélange : seulement les styles cochés (tous si aucun), jamais deux fois de suite le même
+    const off = S.lyricsMixOff || [];
+    let pool = LYRIC_FX.filter((f) => !off.includes(f.id));
+    if (!pool.length) pool = LYRIC_FX;
+    if (pool.length > 1) pool = pool.filter((f) => f.id !== mcly.lastFx);
+    fx = pool[Math.floor(Math.random() * pool.length)];
+  }
+  mcly.lastFx = fx.id;
+  if (fx.font) loadFont(fx.font);
+  const line = document.createElement("div");
+  line.className = "mcly-line fx-" + fx.id;
+  // Couleur « Pochette » : la couleur dominante de l'album en cours remplace l'accent, comme dans le mod
+  if (S.lyricsColor === "cover" && coverRing) line.style.setProperty("--ui", coverRing.a);
+  const span = document.createElement("span");
+  const words = text.split(/\s+/);
+  // Les mots arrivent au rythme du chant : répartis sur 70 % du morceau de phrase, entre 40 et 320 ms d'écart
+  const step = Math.round(Math.min(320, Math.max(40, (partMs * 0.7) / words.length)));
+  line.style.setProperty("--step", step + "ms");
+  // Arrivée d'une direction au hasard ; au départ, chaque mot s'envole de son côté
+  line.style.setProperty("--fx", `${Math.round(rnd(140))}px`);
+  line.style.setProperty("--fy", `${Math.round(rnd(90))}px`);
+  let k = 0;
+  words.forEach((w, i) => {
+    const word = document.createElement("i");
+    word.style.setProperty("--i", i);
+    word.style.setProperty("--ox", `${Math.round(rnd(160))}px`);
+    word.style.setProperty("--oy", `${Math.round(rnd(120))}px`);
+    word.style.setProperty("--or", `${Math.round(rnd(50))}deg`);
+    word.style.setProperty("--wr", `${Math.round(rnd(12))}deg`);
+    // Cinétique : chaque mot a sa propre taille (le plus long ressort en gros)
+    word.style.setProperty("--ws", [0.8, 1, 1.25, 1.6][Math.min(3, Math.floor(w.length / 3 + Math.random() * 1.5))]);
+    if (fx.letters) {
+      [...w].forEach((ch, j) => {
+        const u = document.createElement("u");
+        u.textContent = ch;
+        u.dataset.c = ch;
+        u.style.setProperty("--j", j);
+        u.style.setProperty("--k", k++);
+        u.style.setProperty("--sx", `${Math.round(rnd(320))}px`);
+        u.style.setProperty("--sy", `${Math.round(rnd(220))}px`);
+        u.style.setProperty("--sr", `${Math.round(rnd(200))}deg`);
+        word.appendChild(u);
+      });
+    } else word.textContent = w;
+    span.append(word, " ");
+  });
+  // Scène : chaque ligne a son angle de caméra, comme les changements de plan du clip
+  span.style.setProperty("--ry", `${(Math.random() < 0.5 ? -1 : 1) * (8 + Math.random() * 8)}deg`);
+  // Chaque ligne flotte à son rythme, comme les avatars
+  span.style.animationDelay = `-${(Math.random() * 6).toFixed(2)}s`;
+  // Toujours un peu penchée en 3D, d'un côté ou de l'autre, différemment à chaque ligne
+  const tilt = document.createElement("b");
+  tilt.className = "mcly-tilt";
+  const side = Math.random() < 0.5 ? -1 : 1;
+  tilt.style.transform = `rotateY(${side * (12 + Math.random() * 10)}deg) rotateX(${(4 + Math.random() * 6).toFixed(1)}deg) rotateZ(${(-side * (1 + Math.random() * 2)).toFixed(1)}deg)`;
+  // Dérive : la ligne glisse doucement dans une direction au hasard pendant qu'elle est chantée
+  const en = Number(S.lyricsEnergy) || 1;
+  tilt.style.setProperty("--dx", `${Math.round(rnd(60 * en))}px`);
+  tilt.style.setProperty("--dy", `${Math.round(rnd(35 * en))}px`);
+  line.style.setProperty("--en", en);
+  tilt.style.setProperty("--dd", `${Math.max(1.5, partMs / 1000 + 0.5).toFixed(1)}s`);
+  // Volume 3D : 12 copies du texte empilées vers l'arrière, une vraie épaisseur qui se voit quand la ligne pivote
+  if (fx.id === "volume") for (let z = 12; z >= 1; z--) {
+    const layer = span.cloneNode(true);
+    layer.className = "mc-layer";
+    layer.setAttribute("aria-hidden", "true");
+    layer.style.setProperty("--z", z);
+    tilt.appendChild(layer);
+  }
+  tilt.appendChild(span);
+  line.appendChild(tilt);
+  // Énergie : toutes les animations de la ligne tournent plus vite (Folle) ou plus lentement (Calme)
+  if (en !== 1) requestAnimationFrame(() => line.getAnimations({ subtree: true }).forEach((a) => (a.playbackRate = en)));
+  return line;
+}

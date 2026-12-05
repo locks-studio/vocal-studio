@@ -256,7 +256,8 @@ body.ring-solid .tile.speaking .av-wrap{filter:drop-shadow(0 0 calc(var(--glow) 
 .mp.passive #mPrev,.mp.passive #mNext{visibility:hidden}
 .mp.passive #mPlay{pointer-events:none}
 .mp-times{left:5%;right:5%;top:79%;z-index:3;display:flex;justify-content:space-between;font-family:var(--f-body);font-weight:600;font-size:3.2cqw;font-variant-numeric:tabular-nums;text-shadow:0 1px 3px rgba(0,0,0,.7)}
-.mp-bar{left:5%;right:5%;top:88%;height:2.2cqw;border-radius:2cqw;background:rgba(255,255,255,.4);cursor:pointer;z-index:3}
+.mp-bar{left:5%;right:5%;top:88%;height:2.2cqw;border-radius:2cqw;background:rgba(255,255,255,.4);cursor:pointer;z-index:3;touch-action:none}
+.mp-bar::before{content:"";position:absolute;inset:-2.5cqw 0} /* zone de prise plus haute que la barre fine */
 .mp-bar i{position:absolute;left:0;top:0;bottom:0;border-radius:inherit;background:#fff;width:0}
 .mp-bar i::after{content:"";position:absolute;right:-1.8cqw;top:50%;width:3.6cqw;height:3.6cqw;margin-top:-1.8cqw;border-radius:50%;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.5)}
 .mp.passive .mp-bar{cursor:default}

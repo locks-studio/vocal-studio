@@ -97,6 +97,8 @@ function Run-Command($cmd) {
     "next"   { $null = Await ($script:s.TrySkipNextAsync()) ([bool]) }
     "prev"   { $null = Await ($script:s.TrySkipPreviousAsync()) ([bool]) }
   }
+  # Aller à un moment du morceau : « seek <ms> » (Windows compte en dixièmes de microseconde)
+  if ($cmd -match '^seek ([0-9]+)$') { try { $null = Await ($script:s.TryChangePlaybackPositionAsync([long]$Matches[1] * 10000)) ([bool]) } catch {} }
 }
 while ($true) {
   # S'arrête tout seul si Hush a été fermé brutalement

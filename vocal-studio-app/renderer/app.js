@@ -22,7 +22,7 @@ const SHAPES = {
   squircle: { r: "30%", c: "none" },
 };
 const DEFAULTS = { skin: "nuit", layout: "strip", shape: "round", bg: "pinkspace", glow: 25, speed: 1, accent: null, names: true, cards: true, hideMuted: false, panel: true, demo: false, players: 99,
-  ring: "solid", pixel: false, camera: true, bgImage: null, bgColor: "#fcbbdd", bgColor2: "#9b7bff", bgZoom: 1, ringColor2: "#7c6cff", musicOn: true, musicSource: "pc", volume: 0.8, playerColor: "accent", playerBg: "gradient", zoom: 0.55, tab: "general", chanNames: {}, playerW: null, playerPos: null, autoHide: true, font: "Syne", showMe: false, ringColor: null, ringFrom: "origin", voiceMin: 0.4, avShadow: false, bgBlur: 0, blurType: "gaussian", musicTitle: "MADARA-OST", musicCover: null, userPresets: [], notes: {}, userGain: {}, userVol: {}, localMuted: {}, hiddenUsers: [], clipAudio: true, namePos: "top", nameSize: 1, freePos: {}, squash: true, history: [], nameMask: "none", glitch: "off", glitchAmt: 0.5, glitchVoice: true, joinAnim: "pop", avOutline: false, avOutlineAuto: false, nameHover: true, vertNameTop: false, glitchStyle: "rgb", perf: "auto", chanStats: {}, favChans: [], homeSide: "top", reports: false, onboarded: false, adminView: true, avAnim: "db", menuFixed: true,
+  ring: "solid", pixel: false, camera: true, bgImage: null, bgColor: "#fcbbdd", bgColor2: "#9b7bff", bgZoom: 1, ringColor2: "#7c6cff", musicOn: true, lyricsOn: false, lyricsFx: "relief", lyricsSize: "1", lyricsEnergy: "1", lyricsColor: "accent", lyricsMixOff: [], lyricsPush: false, musicSource: "pc", volume: 0.8, playerColor: "accent", playerBg: "gradient", zoom: 0.55, tab: "general", chanNames: {}, playerW: null, playerPos: null, autoHide: true, font: "Syne", showMe: false, ringColor: null, ringFrom: "origin", voiceMin: 0.4, avShadow: false, bgBlur: 0, blurType: "gaussian", musicTitle: "MADARA-OST", musicCover: null, userPresets: [], notes: {}, userGain: {}, userVol: {}, localMuted: {}, hiddenUsers: [], clipAudio: true, namePos: "top", nameSize: 1, freePos: {}, squash: true, history: [], nameMask: "none", glitch: "off", glitchAmt: 0.5, glitchVoice: true, joinAnim: "pop", avOutline: false, avOutlineAuto: false, nameHover: true, vertNameTop: false, glitchStyle: "rgb", perf: "auto", chanStats: {}, favChans: [], homeSide: "top", reports: false, onboarded: false, adminView: true, avAnim: "db", menuFixed: true,
   // Overlay en jeu : emplacement (coin + décalage, en pixels), taille, écran, et ce qu'il affiche
   ov: { pos: "tl", x: 24, y: 24, w: 280, h: 420, screen: 0, layout: "column", ring: "same", names: true, anim: true, onlyTalk: false, hideMuted: false, opacity: 1 } };
 // Anciennes valeurs par défaut : un réglage jamais touché passe une fois aux nouvelles valeurs de base
@@ -323,7 +323,7 @@ function renderChrome() {
   $("#deaf").setAttribute("aria-label", deaf ? "Retirer la sourdine" : "Mettre en sourdine");
   $("#demoToggle").textContent = S.demo ? "Quitter le mode démo" : "Mode démo";
   // Onglet Compte : qui est connecté, et comment
-  const how = S.demo ? "Mode démo (joueurs fictifs)" : state.mode === "bot" ? "Avec le bot Hush" : "Connexion directe (RPC)";
+  const how = S.demo ? "Mode démo (joueurs fictifs)" : state.mode === "bot" ? "Avec le bot Hush" : state.mode === "streamkit" ? "Sans bot (StreamKit)" : "Connexion directe (RPC)";
   $("#accountInfo").textContent = `${how} · ${(STATUS[state.status] || STATUS.idle)[1]}${state.me ? ` · connecté en tant que ${state.me.name}` : ""}`;
   if (typeof renderHome === "function") renderHome();
   renderScreen();
@@ -410,7 +410,9 @@ async function renderScreen() {
     card.append(el("div", { class: "spinner" }), el("h3", {}, isBot ? "Termine dans ton navigateur" : "Regarde dans Discord"),
       el("p", {}, isBot
         ? "Une page Discord s'est ouverte : clique sur « Autoriser ». Hush continue tout seul ensuite."
-        : "Une fenêtre te demande d'autoriser Hush à voir ton salon vocal. Clique sur « Autoriser ». Il ne le demandera qu'une fois."));
+        : state.mode === "streamkit"
+          ? "Discord te demande d'autoriser StreamKit (l'overlay officiel de Discord, utilisé par Hush). Clique sur « Autoriser ». Il ne le demandera qu'une fois."
+          : "Une fenêtre te demande d'autoriser Hush à voir ton salon vocal. Clique sur « Autoriser ». Il ne le demandera qu'une fois."));
     if (isBot) card.append(actions(button("Annuler", "ghost", () => window.studio.voice.start())));
   } else if (s === "ready") {
     card.append(el("h3", {}, "Tu n'es dans aucun salon vocal"),
@@ -443,15 +445,20 @@ async function renderSetup(card, screen) {
     l.appendChild(i);
     return l;
   };
-  let mode = cfg.mode === "local" ? "local" : "bot";
-  const seg = el("div", { class: "seg two", role: "group", "aria-label": "Mode de connexion" });
+  let mode = cfg.mode === "local" || cfg.mode === "streamkit" ? cfg.mode : "bot";
+  const seg = el("div", { class: "seg", role: "group", "aria-label": "Mode de connexion" });
   const segBtn = (v, label) => {
     const b = button(label, "", () => { mode = v; show(); });
     b.dataset.v = v;
     seg.appendChild(b);
   };
   segBtn("bot", "Avec le bot");
+  segBtn("streamkit", "Sans bot");
   segBtn("local", "Connexion directe (testeurs)");
+
+  // Sans bot : la connexion directe sous l'identité de StreamKit, l'overlay officiel de Discord
+  const skBox = el("div", { class: "setup-box" });
+  skBox.append(el("p", {}, "Hush lit ton Discord ouvert sur ce PC en passant par StreamKit, l'overlay officiel de Discord. Pas de bot ni d'invitation : il suit tout seul ton salon vocal ou ton appel. Discord te demandera une fois d'autoriser StreamKit."));
 
   // Mode bot : juste l'adresse du serveur Hush
   const botBox = el("div", { class: "setup-box" });
@@ -474,11 +481,12 @@ async function renderSetup(card, screen) {
     seg.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", b.dataset.v === mode));
     botBox.hidden = mode !== "bot";
     localBox.hidden = mode !== "local";
+    skBox.hidden = mode !== "streamkit";
     $("#cfgServer").required = mode === "bot";
 
   }
 
-  form.append(el("h3", {}, "Connecter Discord"), seg, botBox, localBox);
+  form.append(el("h3", {}, "Connecter Discord"), seg, botBox, skBox, localBox);
   const submit = el("button", { class: "cta", type: "submit" }, "Enregistrer et connecter");
   const row = actions(submit, button("Mode démo", "ghost", () => { editingConfig = false; setDemo(true); }));
   if (cfg.clientId || cfg.botServer) row.appendChild(button("Annuler", "ghost", () => { editingConfig = false; screenKey = ""; renderScreen(); }));
@@ -489,6 +497,7 @@ async function renderSetup(card, screen) {
     if (S.demo) setDemo(false, true);
     await window.studio.config.save(mode === "bot"
       ? { mode, botServer: $("#cfgServer").value }
+      : mode === "streamkit" ? { mode }
       : { mode, clientId: $("#cfgId").value, clientSecret: $("#cfgSecret").value, redirectUri: $("#cfgRedirect").value });
   };
   card.appendChild(form);
@@ -896,7 +905,7 @@ Object.entries(SKINS).forEach(([k, v]) => {
   b.onclick = () => { S.skin = k; S.accent = null; apply(); };
   skinsEl.appendChild(b);
 });
-const SEGS = [["#namePosSeg", "namePos"], ["#layoutSeg", "layout"], ["#shapeSeg", "shape"], ["#ringSeg", "ring"], ["#ringFromSeg", "ringFrom"], ["#blurTypeSeg", "blurType"], ["#bgSeg", "bg"], ["#musicSrcSeg", "musicSource"], ["#playerColorSeg", "playerColor"], ["#playerBgSeg", "playerBg"], ["#nameMaskSeg", "nameMask"], ["#glitchSeg", "glitch"], ["#joinAnimSeg", "joinAnim"], ["#glitchStyleSeg", "glitchStyle"], ["#perfSeg", "perf"], ["#avAnimSeg", "avAnim"]];
+const SEGS = [["#namePosSeg", "namePos"], ["#layoutSeg", "layout"], ["#shapeSeg", "shape"], ["#ringSeg", "ring"], ["#ringFromSeg", "ringFrom"], ["#blurTypeSeg", "blurType"], ["#bgSeg", "bg"], ["#musicSrcSeg", "musicSource"], ["#lyricsFxSeg", "lyricsFx"], ["#lyricsSizeSeg", "lyricsSize"], ["#lyricsEnergySeg", "lyricsEnergy"], ["#lyricsColorSeg", "lyricsColor"], ["#playerColorSeg", "playerColor"], ["#playerBgSeg", "playerBg"], ["#nameMaskSeg", "nameMask"], ["#glitchSeg", "glitch"], ["#joinAnimSeg", "joinAnim"], ["#glitchStyleSeg", "glitchStyle"], ["#perfSeg", "perf"], ["#avAnimSeg", "avAnim"]];
 SEGS.forEach(([id, key]) =>
   $(id).querySelectorAll("button").forEach((b) => (b.onclick = () => {
     S[key] = b.dataset.v;
@@ -1109,7 +1118,7 @@ addEventListener("resize", () => placeMusic());
   // Déplacer : glisser la carte (pas ses boutons). Un simple clic reste un clic.
   let move = null;
   card.addEventListener("pointerdown", (e) => {
-    if (e.button !== 0 || e.target.closest("button, input, label")) return;
+    if (e.button !== 0 || e.target.closest("button, input, label, #musicSeek")) return;
     move = { x: e.clientX, y: e.clientY, r: mainEl.clientWidth - dockW() - card.offsetLeft - card.offsetWidth, b: mainEl.clientHeight - card.offsetTop - card.offsetHeight, on: false, id: e.pointerId };
   });
   card.addEventListener("pointermove", (e) => {
@@ -1145,12 +1154,30 @@ function sleepHud() {
 ["pointermove", "pointerdown", "keydown", "wheel"].forEach((ev) => addEventListener(ev, wakeHud, { passive: true }));
 document.addEventListener("mouseleave", () => { clearTimeout(hudTimer); hudTimer = setTimeout(sleepHud, 800); });
 wakeHud();
-$("#musicSeek").onclick = (e) => {
-  const lt = localTrack();
-  if (S.musicSource !== "files" || !lt) return;
-  const r = e.currentTarget.getBoundingClientRect();
-  soundsAudio().currentTime = ((e.clientX - r.left) / r.width) * (lt.duration / 1000);
+// Barre de progression : cliquer ou maintenir et glisser pour choisir le moment (Mes sons, Ce PC, Spotify).
+// Elle ne déplace pas le lecteur. Pour Ce PC et Spotify, la barre suit le doigt et le lecteur saute au relâchement.
+let scrub = null;
+const seekMs = (e) => { const r = $("#musicSeek").getBoundingClientRect(); return Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) * scrub.duration; };
+const scrubTo = (ms) => {
+  scrub.ms = ms;
+  if (S.musicSource === "files") soundsAudio().currentTime = ms / 1000;
+  else if (music.track) Object.assign(music.track, { progress: ms, at: Date.now() });
 };
+$("#musicSeek").addEventListener("pointerdown", (e) => {
+  const lt = liveTrack();
+  if (e.button !== 0 || !lt || !(lt.duration > 0)) return;
+  scrub = { duration: lt.duration, ms: 0 };
+  e.currentTarget.setPointerCapture(e.pointerId);
+  scrubTo(seekMs(e));
+});
+$("#musicSeek").addEventListener("pointermove", (e) => { if (scrub) scrubTo(seekMs(e)); });
+const endScrub = () => {
+  if (!scrub) return;
+  if (S.musicSource !== "files") window.studio.music.seek(scrub.ms);
+  scrub = null;
+};
+$("#musicSeek").addEventListener("pointerup", endScrub);
+$("#musicSeek").addEventListener("pointercancel", endScrub);
 const addSounds = async () => {
   Sounds.list = await window.studio.sounds.add();
   S.musicSource = "files"; S.musicOn = true; S.panel = true; S.tab = "sound";
@@ -1199,7 +1226,7 @@ $("#bgZoom").oninput = (e) => { S.bgZoom = +e.target.value; apply(); };
 $("#bgZoomReset").onclick = () => { S.bgZoom = 1; apply(); };
 $("#bgBlur").oninput = (e) => { S.bgBlur = +e.target.value; apply(); };
 $("#glitchAmt").oninput = (e) => { S.glitchAmt = +e.target.value; apply(); };
-const SWITCHES = ["camera", "names", "showMe", "hideMuted", "autoHide", "avShadow", "clipAudio", "vertical", "glitchVoice", "avOutline", "avOutlineAuto", "nameHover", "vertNameTop", "reports", "adminView", "menuFixed"];
+const SWITCHES = ["camera", "names", "showMe", "hideMuted", "autoHide", "avShadow", "clipAudio", "vertical", "glitchVoice", "avOutline", "avOutlineAuto", "nameHover", "vertNameTop", "reports", "adminView", "menuFixed", "lyricsOn", "lyricsPush"];
 // Polices proposées (Google Fonts), chargées à la demande
 const FONTS = ["Syne", "Silkscreen", "Figtree", "Poppins", "Montserrat", "Outfit", "Space Grotesk", "Bebas Neue", "Orbitron", "Righteous", "Press Start 2P", "Permanent Marker", "Pacifico"];
 const fontSel = $("#fontSel");
@@ -2156,6 +2183,7 @@ function frame(t) {
     if (!ECO || frameN % 2 === 0) drawWave(t, lt ? lt.playing : S.musicSource === "manual");
   }
   if (L === "lyrics") lyricsFrame(lt, pos * 1000);
+  mcLyricsFrame(S.lyricsOn && !MINI ? lt : null, pos * 1000);
   const names = state.members.filter(heard).map((m) => maskName(m.name));
   $("#talkers").textContent = names.length ? names.slice(0, 3).join(" & ") + (names.length > 1 ? " parlent" : " parle") : "personne ne parle";
   frameN++;
