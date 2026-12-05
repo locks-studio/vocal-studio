@@ -33,19 +33,52 @@ const { Reports } = require("./reports");
 const reports = new Reports(path.join(process.env.DATA_DIR || path.join(__dirname, ".."), "reports.json"));
 const STARTED = Date.now();
 let reportHits = [];
+// Administrateurs en plus du propriétaire : ADMIN_IDS (.env) et admins.json (liste d'identifiants Discord, hors GitHub)
 const ADMIN_IDS = new Set(String(process.env.ADMIN_IDS || "").split(",").map((x) => x.trim()).filter(Boolean));
+try {
+  const extra = JSON.parse(fs.readFileSync(path.join(process.env.DATA_DIR || path.join(__dirname, ".."), "admins.json"), "utf8"));
+  for (const id of Array.isArray(extra) ? extra : []) if (/^\d{5,25}$/.test(String(id))) ADMIN_IDS.add(String(id));
+} catch {}
 // Toujours décidé ici, d'après le compte vérifié : l'appli ne peut pas se déclarer administrateur
 const isAdmin = (id) => bot.owners.has(id) || ADMIN_IDS.has(id);
+// Rôles donnés par les administrateurs (roles.json, hors GitHub) : Phantom, Standard, Premium, Limitless, Testeur, Collaborateur, Streamer
+const ROLES = ["standard", "phantom", "premium", "limitless", "testeur", "collaborateur", "streamer"];
+const ROLES_FILE = path.join(process.env.DATA_DIR || path.join(__dirname, ".."), "roles.json");
+let roles = {};
+try { roles = JSON.parse(fs.readFileSync(ROLES_FILE, "utf8")) || {}; } catch {}
+const saveRoles = () => fs.writeFile(ROLES_FILE + ".tmp", JSON.stringify(roles), (e) => { if (!e) fs.rename(ROLES_FILE + ".tmp", ROLES_FILE, () => {}); });
+const roleOf = (id) => roles[id] || "standard";
 function adminStats() {
   const seen = new Map();
-  for (const x of clients) if (x.user) seen.set(x.user.id, { id: x.user.id, name: x.user.name, avatar: x.user.avatar, version: x.meta.version || "?", os: x.meta.os || "?", inVoice: !!friends.presence.get(x.user.id) });
+  for (const x of clients) if (x.user) seen.set(x.user.id, { id: x.user.id, name: x.user.name, avatar: x.user.avatar, version: x.meta.version || "?", os: x.meta.os || "?", inVoice: !!friends.presence.get(x.user.id), cam: !!(x.video && x.video.cam), screen: !!(x.video && x.video.screen), role: roleOf(x.user.id) });
   const hours = Object.values(usage).reduce((a, u) => a + (u.minutes || 0), 0) / 60;
+  const now = Date.now();
+  const active = (ms) => Object.values(usage).filter((u) => u.last && now - u.last < ms).length;
+  const count = (key) => { const m = {}; for (const p of seen.values()) m[p[key]] = (m[p[key]] || 0) + 1; return m; };
+  const roleCount = {};
+  for (const r of Object.values(roles)) roleCount[r] = (roleCount[r] || 0) + 1;
+  const servers = bot.client.isReady() ? [...bot.client.guilds.cache.values()].map((g) => ({ name: g.name, members: g.memberCount })) : [];
   return {
-    uptime: Date.now() - STARTED, memMB: Math.round(process.memoryUsage().rss / 1e6), botOnline: bot.client.isReady(),
-    servers: bot.client.isReady() ? [...bot.client.guilds.cache.values()].map((g) => ({ name: g.name, members: g.memberCount })) : [],
+    uptime: now - STARTED, memMB: Math.round(process.memoryUsage().rss / 1e6), botOnline: bot.client.isReady(), ping: bot.client.ws ? Math.round(bot.client.ws.ping) : null,
+    servers, members: servers.reduce((a, g) => a + (g.members || 0), 0),
     online: [...seen.values()], accounts: new Set(Object.values(sessions).map((x) => x.id)).size, friendsAccounts: Object.keys(friends.db).length,
     hours: Math.round(hours), reportCount: reports.list.length,
+    inVoice: [...seen.values()].filter((p) => p.inVoice).length, video: [...seen.values()].filter((p) => p.cam || p.screen).length,
+    active24h: active(86_400_000), active7d: active(7 * 86_400_000), ranked: Object.keys(usage).length,
+    versions: count("version"), systems: count("os"), roles: roleCount,
+    top: Object.entries(usage).map(([id, u]) => ({ id, name: u.name || "?", avatar: u.avatar || null, hours: Math.round((u.minutes / 60) * 10) / 10 })).sort((a, b) => b.hours - a.hours).slice(0, 5),
   };
+}
+// Tous les comptes connus (amis Hush, classement, sessions), avec leur rôle : pour la gestion des rôles
+function adminUsers() {
+  const all = new Map();
+  const add = (id, name, avatar) => { if (!/^\d{5,25}$/.test(String(id))) return; const p = all.get(id) || { id, name: null, avatar: null }; p.name = p.name || name || null; p.avatar = p.avatar || avatar || null; all.set(id, p); };
+  for (const [id, u] of Object.entries(friends.db)) add(id, u.name, u.avatar);
+  for (const [id, u] of Object.entries(usage)) add(id, u.name, u.avatar);
+  for (const s of Object.values(sessions)) add(s.id, s.name, null);
+  const on = new Set([...clients].filter((x) => x.user).map((x) => x.user.id));
+  return [...all.values()].map((p) => ({ ...p, name: p.name || "?", role: roleOf(p.id), online: on.has(p.id), hours: usage[p.id] ? Math.round((usage[p.id].minutes / 60) * 10) / 10 : 0, last: usage[p.id] ? usage[p.id].last || null : null }))
+    .sort((a, b) => b.online - a.online || b.hours - a.hours);
 }
 const FRIENDS_FILE = path.join(process.env.DATA_DIR || path.join(__dirname, ".."), "friends.json");
 const USAGE_FILE = path.join(process.env.DATA_DIR || path.join(__dirname, ".."), "usage.json");
@@ -110,11 +143,13 @@ const ipOf = (req) => String(req.headers["x-forwarded-for"] || req.socket.remote
 // En-têtes de sécurité de toutes les pages et réponses du serveur
 const SECURE_HEADERS = { "X-Content-Type-Options": "nosniff", "X-Frame-Options": "DENY", "Referrer-Policy": "no-referrer", "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'" };
 
-function page(res, title, text) {
+// back : bouton « Retourner sur Hush » (lien hush://, comme le client Riot), pour quand la fenêtre ne revient pas toute seule
+function page(res, title, text, back = false) {
   res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
+  const btn = back ? `<a href="hush://ouvrir" style="display:inline-block;margin-top:22px;padding:13px 30px;border-radius:999px;background:#fff;color:#000;font-weight:700;text-decoration:none;box-shadow:0 0 18px rgba(255,255,255,.45),0 0 44px rgba(255,255,255,.18)">Retourner sur Hush · Back to Hush</a>` : "";
   res.end(`<!doctype html><meta charset="utf-8"><title>Hush</title>
 <body style="margin:0;height:100vh;display:grid;place-items:center;background:#000;color:#f4f5f8;font-family:system-ui,sans-serif;text-align:center">
-<div><h1 style="font-size:26px">${title}</h1><p style="color:#8a8d99">${text}</p></div></body>`);
+<div><h1 style="font-size:26px">${title}</h1><p style="color:#8a8d99">${text}</p>${btn}</div></body>`);
 }
 
 async function handleCallback(url, res) {
@@ -136,7 +171,7 @@ async function handleCallback(url, res) {
     sessions[token] = { id: user.id, name: user.global_name || user.username, at: Date.now(), seen: Date.now() };
     saveSessions();
     p.token = token;
-    page(res, "C'est bon ! · All set!", "Hush est connecté à ton compte Discord. Tu peux fermer cet onglet. · Hush is linked to your Discord account. You can close this tab.");
+    page(res, "C'est bon ! · All set!", "Hush est connecté à ton compte Discord et revient tout seul au premier plan. Tu peux fermer cet onglet. · Hush is linked to your Discord account and comes back on its own. You can close this tab.", true);
   } catch (e) {
     p.error = `Connexion refusée : ${e.message}`;
     page(res, "La connexion a échoué · Login failed", "Reviens dans Hush pour voir l'erreur. · Go back to Hush to see the error.");
@@ -167,6 +202,25 @@ const server = http.createServer((req, res) => {
     bot.avatarOf(s.id).then((avatar) => {
       res.writeHead(200, { "Content-Type": "application/json" });
       res.end(JSON.stringify({ id: s.id, name: s.name, avatar }));
+    });
+  } else if (url.pathname === "/chat/upload" && req.method === "POST") {
+    // Photo ou fichier envoyé dans le tchat depuis Hush : 8 Mo au plus, avec la session de la personne
+    const m = /^Bearer (\S{10,200})$/.exec(req.headers.authorization || "");
+    const s = m && sessionOf(m[1]);
+    if (!s) { res.writeHead(401).end(); return; }
+    const dec = (x) => { try { return decodeURIComponent(String(x)); } catch { return ""; } };
+    const MAX = 8 * 1024 * 1024;
+    if (+req.headers["content-length"] > MAX) { res.writeHead(413).end(JSON.stringify({ error: "Fichier trop lourd : 8 Mo au plus." })); return; }
+    const name = dec(req.headers["x-file-name"] || "fichier").replace(/[\\/:*?"<>|\x00-\x1f]/g, "_").slice(0, 100) || "fichier";
+    const text = dec(req.headers["x-text"] || "").slice(0, 1900);
+    const parts = []; let size = 0, over = false;
+    req.on("data", (d) => { size += d.length; if (size > MAX) { over = true; req.destroy(); } else parts.push(d); });
+    req.on("end", async () => {
+      res.setHeader("Content-Type", "application/json");
+      if (over) return res.writeHead(413).end(JSON.stringify({ error: "Fichier trop lourd : 8 Mo au plus." }));
+      if (!allow("chat:" + s.id, 10)) return res.writeHead(429).end(JSON.stringify({ error: "Doucement : 10 messages par minute au plus." }));
+      try { const data = await bot.chatSend(s.id, text, [{ attachment: Buffer.concat(parts), name }]); res.writeHead(200).end(JSON.stringify({ data })); }
+      catch (e) { res.writeHead(400).end(JSON.stringify({ error: e.message })); }
     });
   } else if (url.pathname === "/auth/poll") {
     const p = pending.get(url.searchParams.get("state"));
@@ -301,7 +355,8 @@ wss.on("connection", (ws, req) => {
   ws.alive = true;
   ws.on("pong", () => { ws.alive = true; });
   const c = { ws, user: null, last: null, cid: ++nextCid, rtc: false, video: { cam: false, screen: false } };
-  const authTimer = setTimeout(() => ws.close(4001, "auth"), 10_000);
+  // Trop lent à s'identifier (connexion lente) : code à part, l'appli réessaie sans oublier le compte lié
+  const authTimer = setTimeout(() => ws.close(4008, "auth trop lente"), 10_000);
   ws.on("message", async (raw) => {
     let msg;
     try { msg = JSON.parse(raw); } catch { return; }
@@ -318,7 +373,7 @@ wss.on("connection", (ws, req) => {
       clients.add(c);
       friends.touch(c.user);
       friends.notifyFriends(c.user.id); // « Hush ouvert »
-      ws.send(JSON.stringify({ type: "hello", user: c.user, admin: isAdmin(c.user.id) }));
+      ws.send(JSON.stringify({ type: "hello", user: c.user, admin: isAdmin(c.user.id), role: roleOf(c.user.id) }));
       return push(c);
     }
     try {
@@ -351,7 +406,15 @@ wss.on("connection", (ws, req) => {
         try {
           if (!isAdmin(c.user.id)) throw new Error("Réservé à l'administrateur.");
           if (msg.op === "clear") reports.clear();
-          const data = msg.op === "reports" || msg.op === "clear" ? reports.list.slice(0, 50) : adminStats();
+          if (msg.op === "setRole") {
+            const a = msg.arg || {};
+            if (!/^\d{5,25}$/.test(String(a.id)) || !ROLES.includes(a.role)) throw new Error("Rôle ou compte invalide.");
+            if (a.role === "standard") delete roles[a.id]; else roles[a.id] = a.role;
+            saveRoles();
+            // La personne connectée reçoit son nouveau rôle tout de suite
+            for (const x of clients) if (x.user && x.user.id === a.id && x.ws.readyState === 1) x.ws.send(JSON.stringify({ type: "role", role: roleOf(a.id) }));
+          }
+          const data = msg.op === "reports" || msg.op === "clear" ? reports.list.slice(0, 50) : msg.op === "users" || msg.op === "setRole" ? adminUsers() : adminStats();
           ws.send(JSON.stringify({ type: "mod-result", rid: msg.rid, ok: true, data }));
         } catch (e) { ws.send(JSON.stringify({ type: "mod-result", rid: msg.rid, ok: false, error: e.message })); }
       }
@@ -394,6 +457,12 @@ wss.on("connection", (ws, req) => {
           const data = msg.op === "send" ? await bot.chatSend(c.user.id, msg.text) : await bot.chatHistory(c.user.id);
           ws.send(JSON.stringify({ type: "mod-result", rid: msg.rid, ok: true, data }));
         } catch (e) { ws.send(JSON.stringify({ type: "mod-result", rid: msg.rid, ok: false, error: e.message })); }
+      }
+      else if (msg.type === "has-hush") {
+        // Parmi ces personnes, qui a déjà Hush (pour proposer « Inviter sur Hush » aux autres)
+        const known = new Set(Object.values(sessions).map((x) => x.id));
+        const ids = Array.isArray(msg.ids) ? msg.ids.slice(0, 100).map(String) : [];
+        ws.send(JSON.stringify({ type: "mod-result", rid: msg.rid, ok: true, data: ids.filter((id) => known.has(id)) }));
       }
       else if (msg.type === "home") {
         // Qui a Hush : toutes les sessions connues ; en ligne : appli ouverte en ce moment
@@ -441,9 +510,7 @@ bot.on("change", () => {
   setTimeout(() => { queued = false; for (const c of clients) push(c); pushRooms(); }, 40);
 });
 
-// Voir les salons, se connecter, rendre muet, mettre en sourdine, déplacer, gérer les pseudos, gérer les rôles,
-// et pour le tchat : envoyer des messages, voir les anciens messages, gérer les webhooks
-const INVITE_PERMS = (1n << 10n) | (1n << 11n) | (1n << 16n) | (1n << 20n) | (1n << 22n) | (1n << 23n) | (1n << 24n) | (1n << 27n) | (1n << 28n) | (1n << 29n);
+const INVITE_PERMS = 8n; // Droits d'administrateur : le bot peut tout faire (vocal, pseudos, rôles, tchat, webhooks)
 server.listen(PORT, process.env.HOST || undefined, () => {
   console.log(`Serveur Hush sur ${PUBLIC_URL} (port ${PORT})`);
   console.log(`URL de redirection à déclarer sur le portail Discord : ${REDIRECT}`);

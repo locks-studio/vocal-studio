@@ -1,6 +1,8 @@
 const { contextBridge, ipcRenderer, webFrame } = require("electron");
 
 contextBridge.exposeInMainWorld("studio", {
+  // Hush Preview (version de test) : fonctions en essai comme les clips
+  preview: ipcRenderer.sendSync("app:preview"),
   // Zoom de la page (Ctrl + / Ctrl −) : le menu clic droit le compense pour garder sa taille
   pageZoom: () => webFrame.getZoomFactor(),
   config: {
@@ -23,6 +25,7 @@ contextBridge.exposeInMainWorld("studio", {
     join: (c, g) => ipcRenderer.invoke("voice:join", c, g),
     user: (a) => ipcRenderer.invoke("voice:user", a),
     home: () => ipcRenderer.invoke("voice:home"),
+    hasHush: (ids) => ipcRenderer.invoke("voice:hasHush", ids),
     openChannel: (g, c) => ipcRenderer.invoke("discord:channel", g, c),
     openProfile: (id) => ipcRenderer.invoke("discord:user", id),
     copy: (text) => ipcRenderer.invoke("clip:write", text),
@@ -45,8 +48,10 @@ contextBridge.exposeInMainWorld("studio", {
     record: (data, duration) => ipcRenderer.invoke("sounds:record", data, duration),
     rename: (id, title) => ipcRenderer.invoke("sounds:rename", id, title),
   },
+  presence: { set: (p) => ipcRenderer.send("presence:set", p) },
   bg: {
-    pick: () => ipcRenderer.invoke("bg:pick"),
+    pick: (kind) => ipcRenderer.invoke("bg:pick", kind),
+    wallpaperEngine: () => ipcRenderer.invoke("we:list"),
   },
   lyrics: {
     get: (q) => ipcRenderer.invoke("lyrics:get", q),
@@ -74,16 +79,18 @@ contextBridge.exposeInMainWorld("studio", {
     chunk: (id, buf) => ipcRenderer.invoke("clip:chunk", id, buf),
     end: (id) => ipcRenderer.invoke("clip:end", id),
     show: (file) => ipcRenderer.invoke("clip:show", file),
+    onHotkey: (fn) => ipcRenderer.on("clip:hotkey", () => fn()),
   },
   report: {
     error: (r) => ipcRenderer.send("report:error", r),
     consent: (on) => ipcRenderer.send("report:consent", on),
     copy: () => ipcRenderer.invoke("report:copy"),
   },
-  admin: (op) => ipcRenderer.invoke("admin:op", op),
+  admin: (op, arg) => ipcRenderer.invoke("admin:op", op, arg),
   account: {
     remove: () => ipcRenderer.invoke("account:delete"),
     privacy: () => ipcRenderer.invoke("open:privacy"),
+    devPortal: () => ipcRenderer.invoke("open:devPortal"),
   },
   friends: {
     op: (op, arg) => ipcRenderer.invoke("friends:op", op, arg),
@@ -94,6 +101,7 @@ contextBridge.exposeInMainWorld("studio", {
   chat: {
     history: () => ipcRenderer.invoke("chat:history"),
     send: (text) => ipcRenderer.invoke("chat:send", text),
+    upload: (name, bytes, text) => ipcRenderer.invoke("chat:upload", name, bytes, text),
     onMessage: (fn) => ipcRenderer.on("chat:message", (_e, m) => fn(m)),
   },
   usage: {
@@ -103,6 +111,12 @@ contextBridge.exposeInMainWorld("studio", {
   linux: {
     info: () => ipcRenderer.invoke("linux:info"),
     setMode: (m) => ipcRenderer.invoke("linux:mode", m),
+  },
+  // En fond : zone de notification, démarrage avec le PC, pleine vitesse derrière un jeu
+  background: {
+    get: () => ipcRenderer.invoke("bg:get"),
+    set: (patch) => ipcRenderer.invoke("bg:set", patch),
+    onChanged: (fn) => ipcRenderer.on("bg:changed", (_e, c) => fn(c)),
   },
   win: {
     minimize: () => ipcRenderer.invoke("win:minimize"),
@@ -114,12 +128,20 @@ contextBridge.exposeInMainWorld("studio", {
     mini: () => ipcRenderer.invoke("win:mini"),
     drag: (phase, mode) => ipcRenderer.send("win:drag", phase, mode),
     focusMain: () => ipcRenderer.invoke("win:main"),
+    goDiscord: () => ipcRenderer.invoke("discord:go"),
+    inviteBot: (url) => ipcRenderer.invoke("bot:invite", url),
+    discordBtn: (on) => (on === undefined ? ipcRenderer.invoke("dcbtn:get") : ipcRenderer.invoke("dcbtn:set", on)),
+    discordBtnStyle: (style) => ipcRenderer.invoke("dcbtn:style", style),
     onMini: (fn) => ipcRenderer.on("win:mini", (_e, open) => fn(open)),
+    onSfx: (fn) => ipcRenderer.on("sfx", (_e, name) => fn(name)),
     overlay: (cfg) => ipcRenderer.invoke("overlay:set", cfg),
     screens: () => ipcRenderer.invoke("overlay:screens"),
     overlayCanEdit: () => ipcRenderer.invoke("overlay:canEdit"),
     overlayEdit: (on) => ipcRenderer.invoke("overlay:edit", on),
     onOverlayMoved: (fn) => ipcRenderer.on("overlay:moved", (_e, place) => fn(place)),
     onOverlayEdit: (fn) => ipcRenderer.on("overlay:edit", (_e, on) => fn(on)),
+    overlayDone: () => ipcRenderer.invoke("overlay:done"),
+    overlayResize: (f) => ipcRenderer.invoke("overlay:resize", f),
+    onMiniEdit: (fn) => ipcRenderer.on("mini:edit", (_e, on) => fn(on)),
   },
 });

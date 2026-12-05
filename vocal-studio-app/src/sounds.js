@@ -43,10 +43,21 @@ class SoundLibrary {
     protocol.handle("vsmedia", async (req) => {
       const u = new URL(req.url);
       const bg = u.host === "bg";
-      const file = path.join(bg ? this.bgDir : this.dir, path.basename(decodeURIComponent(u.pathname)));
+      let file, type;
+      if (u.host === "we") {
+        // Fond Wallpaper Engine : vsmedia://we/<clé>/<fichier>, seulement un fichier listé par wallpaper-engine.js
+        const m = /^\/([\w-]+)\/([^/]+)$/.exec(u.pathname);
+        let name = null;
+        try { name = m && decodeURIComponent(m[2]); } catch {}
+        const r = name && this.we && this.we.resolve(m[1], name);
+        if (!r) return new Response("introuvable", { status: 404 });
+        ({ file, type } = r);
+      } else {
+        file = path.join(bg ? this.bgDir : this.dir, path.basename(decodeURIComponent(u.pathname)));
+      }
       let st;
       try { st = fs.statSync(file); } catch { return new Response("introuvable", { status: 404 }); }
-      const type = (bg ? BG_TYPES : TYPES)[path.extname(file).slice(1).toLowerCase()] || "application/octet-stream";
+      type = type || (bg ? BG_TYPES : TYPES)[path.extname(file).slice(1).toLowerCase()] || "application/octet-stream";
       const base = { "Content-Type": type, "Accept-Ranges": "bytes", "Access-Control-Allow-Origin": "*" };
       const m = /bytes=(\d*)-(\d*)/.exec(req.headers.get("range") || "");
       if (!m) {
@@ -62,11 +73,13 @@ class SoundLibrary {
   }
 
   // Choisir un fond : copié tel quel (aucune perte de qualité, les GIF restent animés). On garde les 12 derniers.
-  async pickBackground(win) {
+  async pickBackground(win, kind) {
+    const vids = { name: "Vidéos (MP4, WebM, MOV)", extensions: ["mp4", "webm", "mov"] };
+    const imgs = { name: "Images et GIF", extensions: ["jpg", "jpeg", "png", "webp", "gif", "avif"] };
     const r = await dialog.showOpenDialog(win, {
-      title: "Choisir un fond",
+      title: kind === "video" ? "Choisir une vidéo de fond" : kind === "image" ? "Choisir une image ou un GIF de fond" : "Choisir un fond",
       properties: ["openFile"],
-      filters: [{ name: "Images, GIF et vidéos", extensions: Object.keys(BG_TYPES) }],
+      filters: kind === "video" ? [vids] : kind === "image" ? [imgs] : [{ name: "Images, GIF et vidéos", extensions: Object.keys(BG_TYPES) }, vids, imgs],
     });
     if (r.canceled || !r.filePaths[0]) return null;
     fs.mkdirSync(this.bgDir, { recursive: true });

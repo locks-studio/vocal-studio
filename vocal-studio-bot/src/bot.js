@@ -5,6 +5,7 @@ const { Client, GatewayIntentBits, Events, MessageFlags, PermissionFlagsBits } =
 const { joinVoiceChannel, getVoiceConnection, VoiceConnectionStatus, entersState, EndBehaviorType } = require("@discordjs/voice");
 const prism = require("prism-media");
 const { EventEmitter } = require("events");
+const { installCommunity, CREATE_VOICE, TEMP_PREFIX } = require("./community");
 
 const EMPTY_LEAVE_MS = 30_000;
 
@@ -18,6 +19,7 @@ class StudioBot extends EventEmitter {
     this.emptyTimers = new Map();
     this.noContent = false; // « Message Content » pas activé sur le portail : on ne lit pas le texte des messages
     this.webhooks = new Map(); // salon → webhook « Hush » (pour écrire sous le pseudo de la personne)
+    this.hookAvatars = new Map(); // « salon:pseudo » → photo du compte (messages écrits depuis Hush)
     this.lastSend = new Map();
     this.owners = new Set();
     this.makeClient(true);
@@ -60,6 +62,12 @@ class StudioBot extends EventEmitter {
       // Le bot parle sous son propre nom (celui choisi sur le portail Discord, par exemple « 1999 »)
       { name: "hush", description: `Fait venir ${c.user.username} dans ton salon vocal (affichage Hush)` },
       { name: "hush-stop", description: `Fait partir ${c.user.username} du salon vocal` },
+      // Réservée au propriétaire du serveur (vérifié à l'exécution) ; cachée aux non-administrateurs
+      {
+        name: "installer-hush", description: "Crée les rôles et salons du serveur Hush (sans rien supprimer ni doubler)",
+        default_member_permissions: String(PermissionFlagsBits.Administrator), dm_permission: false,
+        options: [{ type: 5, name: "apercu", description: "Montrer seulement ce qui serait créé, sans rien créer" }],
+      },
     ]);
     this.emit("change");
   }
@@ -197,13 +205,18 @@ class StudioBot extends EventEmitter {
 
   // ——— Tchat du salon vocal : seulement celui où la personne se trouve, avec ses propres droits ———
   chatItem(m) {
+    // Message écrit depuis Hush (webhook) : la photo hébergée par Discord met un moment à exister ;
+    // on donne tout de suite celle du compte de la personne (retenue à l'envoi)
+    const hookAv = m.webhookId && this.hookAvatars.get(m.channelId + ":" + m.author.username);
     return {
       id: m.id, at: m.createdTimestamp,
       name: (m.member && m.member.displayName) || m.author.globalName || m.author.username,
-      avatar: m.author.displayAvatarURL({ size: 64, extension: "png", forceStatic: true }),
+      avatar: hookAv || m.author.displayAvatarURL({ size: 64, extension: "png", forceStatic: true }),
       text: m.content || "",
       images: [...m.attachments.values()].filter((a) => (a.contentType || "").startsWith("image/")).slice(0, 4).map((a) => a.url),
       media: this.chatMedia(m),
+      // Les autres fichiers (pdf, zip, son…) : un lien de téléchargement
+      files: [...m.attachments.values()].filter((a) => !/^(image|video)\//.test(a.contentType || "")).slice(0, 4).map((a) => ({ name: a.name, size: a.size, url: a.url })),
     };
   }
   // Images, GIF et vidéos d'un message : pièces jointes, et GIF du sélecteur de Discord (Tenor, Giphy…).
@@ -240,10 +253,11 @@ class StudioBot extends EventEmitter {
     return { channel: { id: channel.id, name: channel.name }, canSend, noContent: this.noContent, messages: [...list.values()].reverse().map((m) => this.chatItem(m)) };
   }
   // Écrit dans le tchat avec un webhook : le message porte le pseudo et la photo de la personne (avec l'étiquette APP).
-  // Sans le droit « Gérer les webhooks », le bot écrit lui-même « **Pseudo** : message ». Jamais de mention : ni @everyone, ni rôle.
-  async chatSend(userId, text) {
+  // Sans webhook possible, rien n'est envoyé : jamais de message au nom du bot (« **Pseudo** : message »), on explique
+  // plutôt comment réparer. Jamais de mention : ni @everyone, ni rôle.
+  async chatSend(userId, text, files) {
     const t = String(text || "").trim().slice(0, 1900);
-    if (!t) throw new Error("Message vide.");
+    if (!t && !(files && files.length)) throw new Error("Message vide.");
     const now = Date.now();
     if (now - (this.lastSend.get(userId) || 0) < 700) throw new Error("Doucement : un message à la fois.");
     this.lastSend.set(userId, now);
@@ -265,16 +279,19 @@ class StudioBot extends EventEmitter {
         }
         this.webhooks.set(channel.id, hook);
       }
-      await hook.send({ content: t, username: member.displayName.slice(0, 80), avatarURL: member.displayAvatarURL({ size: 128, extension: "png", forceStatic: true }), allowedMentions });
+      const username = member.displayName.slice(0, 80), avatarURL = member.displayAvatarURL({ size: 128, extension: "png", forceStatic: true });
+      this.hookAvatars.set(channel.id + ":" + username, member.displayAvatarURL({ size: 64, extension: "png", forceStatic: true }));
+      if (this.hookAvatars.size > 2000) this.hookAvatars.delete(this.hookAvatars.keys().next().value);
+      await hook.send({ content: t || undefined, username, avatarURL, allowedMentions, files: files && files.length ? files : undefined });
       return { as: "webhook" };
     } catch (e) {
       this.webhooks.delete(channel.id);
       console.warn(`Tchat : webhook impossible dans #${channel.name} (${channel.guild.name}) : ${e.code || ""} ${e.message}`);
-      await channel.send({ content: `**${member.displayName}** : ${t}`, allowedMentions });
       const why = e.code === 50013 || /Missing Permissions/i.test(e.message)
-        ? `le bot n'a pas la permission « Gérer les webhooks » dans ce salon (ou sur ${channel.guild.name})`
-        : e.code === 30007 ? "ce salon a déjà trop de webhooks (15 maximum)" : `Discord a refusé le webhook (${e.message})`;
-      return { as: "bot", why };
+        ? `Message non envoyé : sur ${channel.guild.name}, le bot n'a pas le droit « Gérer les webhooks » (il en a besoin pour écrire sous ton pseudo et ta photo). Un admin du serveur peut le lui donner, ou réinviter le bot depuis l'accueil de Hush (« Inviter le bot »).`
+        : e.code === 30007 ? "Message non envoyé : ce salon a déjà 15 webhooks, le maximum de Discord. Un admin peut en supprimer un (Paramètres du salon › Intégrations)."
+        : `Message non envoyé : Discord a refusé (${e.message}).`;
+      throw new Error(why);
     }
   }
 
@@ -401,6 +418,7 @@ class StudioBot extends EventEmitter {
 
   // ——— Événements Discord ———
   onVoiceState(oldS, newS) {
+    this.onTempVoice(oldS, newS).catch((e) => console.warn("Vocal temporaire :", e.message));
     const guild = newS.guild;
     const chanId = this.botChannelId(guild.id);
     if (chanId) {
@@ -429,9 +447,57 @@ class StudioBot extends EventEmitter {
       } catch (e) {
         await i.editReply(e.message);
       }
+    } else if (i.commandName === "installer-hush") {
+      return this.installServer(i);
     } else if (i.commandName === "hush-stop") {
       this.leave(i.guildId);
       await i.reply({ content: `${this.client.user.username} a quitté le salon.`, flags: MessageFlags.Ephemeral });
+    }
+  }
+
+  // Vocaux temporaires : rejoindre « ➕ Créer ton vocal » crée « 🔊 Vocal de X » (à toi de le gérer) et t'y déplace ;
+  // un vocal temporaire vide est supprimé. Seuls les salons « 🔊 … » rangés à côté du créateur sont concernés.
+  async onTempVoice(oldS, newS) {
+    const guild = newS.guild;
+    const created = newS.channel;
+    if (created && created.name === CREATE_VOICE && newS.member && !newS.member.user.bot) {
+      const m = newS.member;
+      const name = `${TEMP_PREFIX}Vocal de ${m.displayName}`.slice(0, 100);
+      const ch = await guild.channels.create({
+        name, type: 2, parent: created.parentId, reason: "Vocal temporaire",
+        permissionOverwrites: [{ id: m.id, allow: [PermissionFlagsBits.ManageChannels, PermissionFlagsBits.MoveMembers, PermissionFlagsBits.Connect, PermissionFlagsBits.MuteMembers] }],
+      });
+      await m.voice.setChannel(ch).catch(async () => { await ch.delete("Vocal temporaire inutilisé").catch(() => {}); });
+    }
+    const left = oldS.channel;
+    if (left && left.id !== (created && created.id) && left.name.startsWith(TEMP_PREFIX) && left.members.size === 0) {
+      const maker = guild.channels.cache.find((c) => c.name === CREATE_VOICE && c.parentId === left.parentId);
+      if (maker) await left.delete("Vocal temporaire vide").catch(() => {});
+    }
+  }
+
+  async installServer(i) {
+    if (!i.guild) return i.reply({ content: "Cette commande se lance dans un serveur.", flags: MessageFlags.Ephemeral });
+    if (i.user.id !== i.guild.ownerId) return i.reply({ content: "Seul le propriétaire du serveur peut lancer cette commande.", flags: MessageFlags.Ephemeral });
+    const me = i.guild.members.me;
+    if (!me || !me.permissions.has([PermissionFlagsBits.ManageRoles, PermissionFlagsBits.ManageChannels])) {
+      return i.reply({ content: `${this.client.user.username} a besoin des droits « Gérer les rôles » et « Gérer les salons » (le lien d'invitation les donne).`, flags: MessageFlags.Ephemeral });
+    }
+    const dryRun = i.options.getBoolean("apercu") === true;
+    await i.deferReply({ flags: MessageFlags.Ephemeral });
+    try {
+      const { created, existing, notes } = await installCommunity(i.guild, { dryRun });
+      const list = (a) => a.map((x) => `• ${x}`).join("\n");
+      let text = dryRun
+        ? (created.length ? `**Aperçu — serait créé (${created.length}) :**\n${list(created)}` : "Aperçu : tout est déjà en place, rien ne serait créé.")
+        : (created.length ? `**Créé (${created.length}) :**\n${list(created)}` : "Tout était déjà en place : rien n'a été créé.");
+      if (existing.length) text += `\n\nDéjà là, laissé tel quel : ${existing.length} élément·s.`;
+      if (notes.length) text += "\n\n" + notes.join("\n");
+      if (!dryRun && created.length) text += "\n\nÀ faire toi-même : donne le rôle **Équipe Hush** à ton équipe, et dans Paramètres du serveur › Profil du serveur, ajoute une bannière et une description.";
+      await i.editReply(text.length > 1900 ? text.slice(0, 1900) + "…" : text);
+    } catch (e) {
+      console.error("installer-hush :", e);
+      await i.editReply(`Installation interrompue : ${e.message}\nCe qui a déjà été créé reste en place ; relance la commande pour finir.`);
     }
   }
 }

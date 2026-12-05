@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, safeStorage, shell, clipboard, desktopCapturer, screen, globalShortcut, Menu } = require("electron");
+const { app, BrowserWindow, ipcMain, safeStorage, shell, clipboard, desktopCapturer, screen, globalShortcut, Menu, Tray, nativeImage, Notification } = require("electron");
 // ——— Sécurité : liens externes et pages ———
 // Liens ouverts hors de l'appli : seulement https:// et discord:// (jamais file:, ms-settings:, javascript:…),
 // même si une page ou un serveur piraté essayait d'en faire ouvrir un autre.
@@ -28,19 +28,31 @@ const { VoiceSession } = require("./voice");
 const { BotLink } = require("./botlink");
 const { SpotifySession, REDIRECT: SPOTIFY_REDIRECT } = require("./spotify");
 const { registerScheme, SoundLibrary } = require("./sounds");
+const { WallpaperEngine } = require("./wallpaper-engine");
+const { DiscordButton } = require("./discord-button");
+const { Presence } = require("./presence");
+const wallpaperEngine = new WallpaperEngine();
 const { UnixMedia } = require("./media-unix");
 
 registerScheme();
-const ICON = path.join(__dirname, "..", "build", "icon.png");
+// Hush Preview : la version de test (réservée à ceux qui ont sa clé dans 1999), avec ses propres réglages, son icône
+// et les fonctions encore en essai (clips). Le code lancé directement (npm start, « Tester la preview.bat ») l'est aussi.
+const PREVIEW = !!require("../package.json").hushPreview || !app.isPackaged;
+const APP_NAME = PREVIEW ? "Hush Preview" : "Hush";
+const ICON = path.join(__dirname, "..", "build", PREVIEW && app.isPackaged ? "icon-preview.png" : "icon.png");
+ipcMain.on("app:preview", (e) => { e.returnValue = PREVIEW; });
+// Hush Preview compilée : ses propres réglages et son propre « une seule fenêtre à la fois », à côté du vrai Hush
+if (PREVIEW && app.isPackaged) { app.setName(APP_NAME); app.setPath("userData", path.join(app.getPath("appData"), APP_NAME)); }
 // Windows regroupe les fenêtres sous cet identifiant (et sous l'icône de Hush) dans la barre des tâches
-if (process.platform === "win32") app.setAppUserModelId("fr.locks.hush");
+if (process.platform === "win32") app.setAppUserModelId(PREVIEW && app.isPackaged ? "fr.locks.hush.preview" : "fr.locks.hush");
 let sounds;
 
 // Le logiciel s'appelait « Vocal Studio » : si son dossier existe, Hush continue de l'utiliser
 // (réglages, sons importés, connexions), sinon tout serait perdu avec le changement de nom
 try {
   const oldDir = path.join(app.getPath("appData"), "vocal-studio");
-  if (fs.existsSync(oldDir) && !process.argv.some((a) => a.startsWith("--user-data-dir="))) app.setPath("userData", oldDir);
+  // (pas pour Hush Preview compilée : elle garde ses propres réglages, sinon elle se prendrait pour un 2e Hush et se fermerait)
+  if (fs.existsSync(oldDir) && !(PREVIEW && app.isPackaged) && !process.argv.some((a) => a.startsWith("--user-data-dir="))) app.setPath("userData", oldDir);
 } catch {}
 
 // ——— Réglages enregistrés (le secret et le jeton sont chiffrés par Windows quand c'est possible) ———
@@ -90,6 +102,8 @@ const botStore = {
   getServer: () => data.botServer || DEFAULT_BOT_SERVER,
   getToken: () => unseal(data.botToken),
   setToken: (t) => { if (t) data.botToken = seal(t); else delete data.botToken; persist(); },
+  // Jeton de secours (celui de 1999 quand Hush avait déjà le sien) : essayé si le premier est refusé
+  takeSpare: () => { const t = unseal(data.botTokenSpare); delete data.botTokenSpare; persist(); return t; },
 };
 
 const spotifyStore = {
@@ -189,13 +203,17 @@ function ovBounds() {
   const y = row === "t" ? a.y + ovCfg.y : row === "b" ? a.y + a.height - h - ovCfg.y : a.y + (a.height - h) / 2;
   return { x: fit(x, a.x, a.x + a.width - w), y: fit(y, a.y, a.y + a.height - h), width: w, height: h };
 }
+// Marge transparente autour de l'overlay (Windows, Mac, Linux X11) : les lueurs des anneaux débordent sans être coupées
+// par le bord de la fenêtre. La souris passe à travers, la marge ne gêne donc jamais.
+const OV_PAD = 40;
+const padded = (b) => ({ x: b.x - OV_PAD, y: b.y - OV_PAD, width: b.width + 2 * OV_PAD, height: b.height + 2 * OV_PAD });
 // Linux Wayland : l'overlay sur la couche « overlay » du bureau, devant même le plein écran (voir layer-overlay.js)
 const { LayerOverlay, layerSupported } = require("./layer-overlay");
 let layerOv = null;
 const placeMini = () => {
   if (!mini || mini.isDestroyed()) return;
   const b = ovBounds();
-  if (!layerOv) return mini.setBounds(b);
+  if (!layerOv) return mini.setBounds(padded(b));
   mini.setContentSize(b.width, b.height);
   layerOv.place(b, screen.getDisplayMatching(b).bounds);
 };
@@ -211,21 +229,60 @@ ipcMain.handle("overlay:set", (_e, c) => {
 const sendMain = (channel, payload) => { if (win && !win.isDestroyed()) win.webContents.send(channel, payload); };
 // Mode « Déplacer » (Linux, overlay layer-shell seulement) : l'overlay prend la souris le temps de le placer
 // (glisser) et de régler sa taille (molette). Windows et Mac ne sont pas concernés : le bouton n'y apparaît pas.
-ipcMain.handle("overlay:canEdit", () => !!layerOv);
+ipcMain.handle("overlay:canEdit", () => !!(mini && !mini.isDestroyed()));
 ipcMain.handle("overlay:edit", (_e, on) => {
-  if (!layerOv) return false;
-  layerOv.edit(on);
-  return !!on;
+  if (layerOv) { layerOv.edit(on); return !!on; }
+  return miniEdit(!!on);
+});
+// Windows, Mac, Linux X11 : pendant « Déplacer », l'overlay prend la souris. On le glisse, la molette change sa taille,
+// Échap / clic droit / « Terminé » finit. Sa nouvelle place est ensuite enregistrée dans les réglages.
+let miniEditing = false;
+function miniEdit(on) {
+  if (!mini || mini.isDestroyed()) return false;
+  miniEditing = on;
+  mini.setIgnoreMouseEvents(!on);
+  mini.setFocusable(on);
+  if (on) mini.focus();
+  mini.webContents.send("mini:edit", on);
+  if (!on) {
+    const b = mini.getBounds();
+    const c = { x: b.x + OV_PAD, y: b.y + OV_PAD, width: b.width - 2 * OV_PAD, height: b.height - 2 * OV_PAD };
+    const all = screen.getAllDisplays(), d = screen.getDisplayMatching(c);
+    const i = Math.max(0, all.findIndex((x) => x.id === d.id));
+    const place = { pos: "tl", x: Math.max(0, c.x - d.bounds.x), y: Math.max(0, c.y - d.bounds.y), w: c.width, h: c.height, screen: i };
+    ovCfg = { ...ovCfg, ...place };
+    sendMain("overlay:moved", place);
+    sendMain("overlay:edit", false);
+    placeMini();
+  }
+  return on;
+}
+ipcMain.handle("overlay:done", () => miniEdit(false));
+// Molette pendant « Déplacer » : plus grand / plus petit, autour du centre
+ipcMain.handle("overlay:resize", (_e, f) => {
+  if (!miniEditing || !mini || mini.isDestroyed() || !Number.isFinite(+f)) return;
+  const b = mini.getBounds(), k = Math.max(0.8, Math.min(1.25, +f));
+  const w = Math.round(b.width - 2 * OV_PAD), h = Math.round(b.height - 2 * OV_PAD);
+  const nw = Math.max(120, Math.min(2400, Math.round(w * k))), nh = Math.max(80, Math.min(1600, Math.round(h * k)));
+  mini.setBounds({ x: Math.round(b.x - (nw - w) / 2), y: Math.round(b.y - (nh - h) / 2), width: nw + 2 * OV_PAD, height: nh + 2 * OV_PAD });
 });
 ipcMain.handle("overlay:screens", () => {
   const prim = screen.getPrimaryDisplay().id;
   return screen.getAllDisplays().map((d, i) => ({ i, label: `Écran ${i + 1}${d.id === prim ? " (principal)" : ""} · ${d.size.width}×${d.size.height}` }));
 });
+// Ouverture / fermeture voulue par la personne (bouton, Ctrl+Maj+H, menu de l'icône) : on s'en souvient
+function userToggleMini() {
+  const open = toggleMini();
+  data.overlayOpen = open; persist();
+  send("win:mini", open);
+  refreshTray();
+  return open;
+}
 function toggleMini() {
   if (mini && !mini.isDestroyed()) { mini.close(); return false; }
   if (layerSupported()) { openLayerMini(); return true; }
   mini = new BrowserWindow({
-    ...ovBounds(), show: false, resizable: false, movable: false, focusable: false, skipTaskbar: true,
+    ...padded(ovBounds()), show: false, resizable: false, movable: false, focusable: false, skipTaskbar: true,
     frame: false, transparent: true, backgroundColor: "#00000000", hasShadow: false,
     alwaysOnTop: true, title: "Hush · mini", icon: ICON,
     // Mac : une fenêtre « panneau » flotte aussi au-dessus des jeux et des applis en plein écran
@@ -239,7 +296,7 @@ function toggleMini() {
   if (process.platform !== "win32") mini.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true, skipTransformProcessType: true });
   // Titre fixe « Hush · mini » : sous Linux, les règles des gestionnaires de fenêtres (niri, Hyprland, Sway) le ciblent
   mini.on("page-title-updated", (e) => e.preventDefault());
-  mini.loadFile(path.join(__dirname, "..", "renderer", "index.html"), { query: { mini: "1" } });
+  mini.loadFile(path.join(__dirname, "..", "renderer", "index.html"), { query: { mini: "1", pad: String(OV_PAD) } });
   mini.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
   mini.webContents.on("will-navigate", (e) => e.preventDefault());
   mini.once("ready-to-show", () => {
@@ -249,7 +306,7 @@ function toggleMini() {
     mini.showInactive(); // s'affiche sans voler le clavier au jeu
     placeMini();
   });
-  mini.on("closed", () => { mini = null; niriSticky.stop(); send("win:mini", false); });
+  mini.on("closed", () => { mini = null; miniEditing = false; niriSticky.stop(); send("win:mini", false); sendMain("overlay:edit", false); });
   niriSticky.start();
   return true;
 }
@@ -288,24 +345,42 @@ function openLayerMini() {
 const winOf = (e) => BrowserWindow.fromWebContents(e.sender) || win;
 
 function createWindow() {
+  // Petit écran (ou zoom Windows à 150 %) : la fenêtre ne dépasse jamais de l'écran
+  const wa = screen.getPrimaryDisplay().workAreaSize;
   win = new BrowserWindow({
-    width: 1180,
-    height: 760,
+    width: Math.min(1180, wa.width - 40),
+    height: Math.min(760, wa.height - 40),
+    center: true,
     minWidth: 420,
     minHeight: 520,
     frame: false,
     backgroundColor: "#0d0b1a",
-    title: "Hush",
+    title: APP_NAME,
     // Icône de la fenêtre et de la barre des tâches (sinon Windows montre celle d'Electron)
     icon: ICON,
+    show: false,
     webPreferences: {
       preload: path.join(__dirname, "preload.js"),
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,
+      // Hush continue à tourner à pleine vitesse quand un jeu en plein écran le recouvre (réglage « Arrière-plan »)
+      backgroundThrottling: !bgCfg().fullSpeed,
     },
   });
   win.loadFile(path.join(__dirname, "..", "renderer", "index.html"));
+  // Lancé au démarrage du PC : Hush reste dans la zone de notification, la fenêtre ne s'ouvre pas
+  win.once("ready-to-show", () => { if (!START_HIDDEN) win.show(); });
+  // Fermer la fenêtre : Hush continue en fond (overlay, bot, amis), sauf si on quitte vraiment
+  win.on("close", (e) => {
+    if (quitting || !bgCfg().keepRunning) return;
+    e.preventDefault();
+    win.hide();
+    if (!data.bgNoticeShown && Notification.isSupported()) {
+      data.bgNoticeShown = true; persist();
+      new Notification({ title: "Hush continue en fond", body: "L'overlay et tes amis restent actifs. Clique sur l'icône de Hush près de l'horloge pour le rouvrir, ou clic droit › Quitter.", icon: ICON }).show();
+    }
+  });
   win.webContents.setWindowOpenHandler(({ url }) => {
     if (url.startsWith("https://discord.com/") || url.startsWith("https://developer.spotify.com/")) safeOpen(url);
     return { action: "deny" };
@@ -313,7 +388,7 @@ function createWindow() {
   win.webContents.on("will-navigate", (e) => e.preventDefault());
   win.on("maximize", () => send("win:state", { maximized: true }));
   win.on("unmaximize", () => send("win:state", { maximized: false }));
-  win.on("closed", () => { if (mini && !mini.isDestroyed()) mini.close(); });
+  win.on("closed", () => { if (mini && !mini.isDestroyed()) mini.close(); if (discordBtn) discordBtn.stop(); });
 }
 
 // ——— Temps d'utilisation ———
@@ -345,10 +420,87 @@ ipcMain.handle("usage:top", async () => {
 
 const gotLock = app.requestSingleInstanceLock();
 if (!gotLock) app.quit();
-app.on("second-instance", () => {
+// Lien hush:// (bouton « Retourner sur Hush » de la page de connexion) : ouvre Hush, ou le ramène devant
+if (gotLock && app.isPackaged) { try { app.setAsDefaultProtocolClient("hush"); } catch {} }
+app.on("second-instance", (_e, argv) => {
+  if (argv.includes("--cache")) return; // relancé au démarrage alors qu'il tourne déjà : rien à faire
+  showMain();
+});
+
+// ——— En fond : zone de notification, démarrage avec le PC ———
+// Réglages (config.json) : keepRunning = fermer la fenêtre garde Hush en fond ; autostart = lancé avec le PC ;
+// fullSpeed = pas de ralentissement quand un jeu plein écran recouvre la fenêtre.
+const START_HIDDEN = process.argv.includes("--cache") || process.env.HUSH_START_HIDDEN === "1";
+delete process.env.HUSH_START_HIDDEN;
+let quitting = false, tray = null;
+app.on("before-quit", () => { quitting = true; if (discordBtn) discordBtn.stop(); });
+app.on("activate", () => showMain()); // Mac : clic sur l'icône du Dock
+const bgCfg = () => ({ keepRunning: true, autostart: true, fullSpeed: true, ...(data.background || {}) });
+function showMain() {
   if (!win || win.isDestroyed()) return;
   if (win.isMinimized()) win.restore();
   win.show(); win.focus();
+}
+function refreshTray() {
+  if (!tray) return;
+  const c = bgCfg(), ovOpen = !!(mini && !mini.isDestroyed());
+  tray.setContextMenu(Menu.buildFromTemplate([
+    { label: "Ouvrir Hush", click: showMain },
+    { label: ovOpen ? "Cacher l'overlay" : "Afficher l'overlay", accelerator: "CommandOrControl+Shift+H", click: () => userToggleMini() },
+    { type: "separator" },
+    { label: "Lancer Hush au démarrage du PC", type: "checkbox", checked: c.autostart, click: (i) => setBg({ autostart: i.checked }) },
+    { label: "Garder Hush en fond quand je ferme la fenêtre", type: "checkbox", checked: c.keepRunning, click: (i) => setBg({ keepRunning: i.checked }) },
+    { type: "separator" },
+    { label: "Quitter Hush", click: () => { quitting = true; app.quit(); } },
+  ]));
+}
+function createTray() {
+  if (tray) return;
+  try {
+    const img = nativeImage.createFromPath(ICON).resize({ width: process.platform === "darwin" ? 18 : 32, height: process.platform === "darwin" ? 18 : 32, quality: "best" });
+    tray = new Tray(img);
+    tray.setToolTip(APP_NAME);
+    tray.on("click", showMain); // clic : ouvre Hush (clic droit : le menu)
+    refreshTray();
+  } catch {}
+}
+// Démarrage avec le PC. Lancé par le launcher 1999 (HUSH_LAUNCHER), c'est lui qu'on démarre : il ouvre toujours
+// la dernière version de Hush et la garde à jour. Sinon, Hush lui-même. Toujours en mode caché (--cache).
+function launcherPath() {
+  const p = process.env.HUSH_LAUNCHER || data.launcherPath;
+  if (process.env.HUSH_LAUNCHER && data.launcherPath !== process.env.HUSH_LAUNCHER) { data.launcherPath = process.env.HUSH_LAUNCHER; persist(); }
+  return p && fs.existsSync(p) ? p : null;
+}
+function applyAutostart() {
+  if (!app.isPackaged) return; // version de développement : jamais au démarrage du PC
+  const on = bgCfg().autostart, l = launcherPath();
+  const exe = l || process.execPath, args = l ? [`--lancer=${PREVIEW ? "hush-preview" : "hush"}`, "--cache"] : ["--cache", ...(process.platform === "linux" ? ["--no-sandbox"] : [])];
+  try {
+    if (process.platform === "linux") {
+      const dir = path.join(process.env.XDG_CONFIG_HOME || path.join(os.homedir(), ".config"), "autostart");
+      const f = path.join(dir, PREVIEW ? "fr.locks.hush.preview.desktop" : "fr.locks.hush.desktop");
+      if (!on) { fs.rmSync(f, { force: true }); return; }
+      fs.mkdirSync(dir, { recursive: true });
+      const q = (x) => `"${x.replace(/(["\\$`])/g, "\\$1")}"`;
+      fs.writeFileSync(f, `[Desktop Entry]\nType=Application\nName=Hush\nExec=${[q(exe), ...args].join(" ")}\nIcon=hush\nX-GNOME-Autostart-enabled=true\nNoDisplay=true\n`);
+    } else {
+      app.setLoginItemSettings({ openAtLogin: on, path: exe, args, name: APP_NAME });
+    }
+  } catch {}
+}
+function setBg(patch) {
+  data.background = { ...bgCfg(), ...patch }; persist();
+  if ("autostart" in patch) applyAutostart();
+  if ("fullSpeed" in patch && win && !win.isDestroyed()) win.webContents.setBackgroundThrottling(!data.background.fullSpeed);
+  refreshTray();
+  send("bg:changed", bgCfg());
+}
+ipcMain.handle("bg:get", () => ({ ...bgCfg(), canAutostart: app.isPackaged }));
+ipcMain.handle("bg:set", (_e, patch) => {
+  const ok = {};
+  for (const k of ["keepRunning", "autostart", "fullSpeed"]) if (patch && typeof patch[k] === "boolean") ok[k] = patch[k];
+  setBg(ok);
+  return bgCfg();
 });
 
 // ——— Erreurs ———
@@ -394,7 +546,11 @@ function launcherSession() {
   const t = process.env.HUSH_SESSION;
   delete process.env.HUSH_SESSION;
   if (!t || !/^[\w-]{20,100}$/.test(t)) return;
-  botStore.setToken(t);
+  // Hush a déjà son compte lié : on le garde (le jeton de 1999 peut être plus ancien et refusé par le bot,
+  // ce qui redemandait de lier le compte à chaque lancement). Celui de 1999 reste en secours.
+  const cur = botStore.getToken();
+  if (!cur) botStore.setToken(t);
+  else if (cur !== t) { data.botTokenSpare = seal(t); persist(); }
   // Le bot est la connexion par défaut. Une connexion directe qui n'a jamais marché (pas testeur) passe au bot ;
   // celle de quelqu'un dont elle fonctionne reste en place.
   if (data.mode === "local" && !store.getToken()) data.mode = "bot";
@@ -408,7 +564,8 @@ app.whenReady().then(() => {
     Menu.setApplicationMenu(Menu.buildFromTemplate([{ role: "appMenu" }, { role: "editMenu" }, { role: "windowMenu" }]));
   }
   // Ctrl+Maj+H : afficher ou cacher l'overlay, même en pleine partie
-  try { globalShortcut.register("CommandOrControl+Shift+H", () => { const open = toggleMini(); if (open) send("win:mini", true); }); } catch {}
+  try { globalShortcut.register("CommandOrControl+Shift+H", () => userToggleMini()); } catch {}
+  // Clips retirés : F9 n'est plus pris à Windows (il reste libre pour les jeux)
   screen.on("display-metrics-changed", placeMini);
   screen.on("display-removed", placeMini);
   app.on("will-quit", () => globalShortcut.unregisterAll());
@@ -416,8 +573,15 @@ app.whenReady().then(() => {
   loadUsage();
   setInterval(tickUsage, 60_000);
   sounds = new SoundLibrary(path.join(app.getPath("userData"), "sounds"));
+  sounds.we = wallpaperEngine;
   sounds.serve();
-  localSession = new VoiceSession(store, (state) => { if (session === localSession) send("voice:state", state); });
+  // Juste après « Autoriser » dans Discord (connexion directe) : retour sur Hush
+  let lastLocal = "";
+  localSession = new VoiceSession(store, (state) => {
+    if (lastLocal === "authorizing" && state.status === "ready") bringToFront();
+    lastLocal = state.status;
+    if (session === localSession) send("voice:state", state);
+  });
   // « Sans bot » : la connexion directe sous l'identité de StreamKit (l'overlay OBS de Discord, déjà approuvé
   // pour le RPC), comme l'overlay Linux Discover. Pas de liste de testeurs ni de serveur Hush.
   // shortcut: dépend de l'appli de Discord ; si Discord bloque cet usage, il reste le bot et la connexion directe.
@@ -428,8 +592,14 @@ app.whenReady().then(() => {
     setToken: (t) => { data.skToken = seal(t); persist(); },
   }, (state) => { if (session === streamKit) send("voice:state", state); });
   launcherSession();
-  botLink = new BotLink(botStore, (url) => safeOpen(url), (state) => { if (session === botLink) send("voice:state", state); });
+  botLink = new BotLink(botStore, (url) => safeOpen(url), (state) => {
+    // Compte lié au bot (page Discord dans le navigateur) : retour sur Hush dès que c'est fait
+    if (state.status === "ready" && botLink.loggedInAt && Date.now() - botLink.loggedInAt < 120_000) { botLink.loggedInAt = 0; bringToFront(); }
+    if (session === botLink) send("voice:state", state);
+  });
   botLink.meta = { version: app.getVersion(), os: process.platform };
+  // Compte lié (page « C'est bon ! » dans le navigateur) : Hush revient devant tout de suite, en vocal ou pas
+  botLink.onLinked = () => { botLink.loggedInAt = 0; bringToFront(); };
   botLink.onChat = (m) => send("chat:message", m);
   botLink.onFriends = () => send("friends:changed");
   botLink.onVideo = (m) => sendMain("video:signal", m);
@@ -460,8 +630,22 @@ app.whenReady().then(() => {
     } catch { cb({}); }
   });
   createWindow();
+  createTray();
+  applyAutostart();
+  // Bouton « Hush » sur la fenêtre de Discord (Windows) : activé de base, coupable dans les paramètres
+  discordBtn = new DiscordButton({
+    icon: ICON,
+    onOpen: () => { if (win && !win.isDestroyed()) { if (win.isMinimized()) win.restore(); win.show(); win.focus(); sendMain("sfx", "toHush"); } },
+    getFrac: () => (typeof data.dcBtnFrac === "number" ? data.dcBtnFrac : 0.36),
+    getStyle: () => data.dcBtnStyle || null,
+    setFrac: (f) => { data.dcBtnFrac = f; clearTimeout(discordBtn.saveT); discordBtn.saveT = setTimeout(persist, 800); },
+  });
+  if (data.discordBtn !== false) discordBtn.start();
+  if (data.overlayOpen !== false) win.webContents.once("did-finish-load", () => { if (!(mini && !mini.isDestroyed())) { toggleMini(); send("win:mini", true); refreshTray(); } });
 });
 app.on("window-all-closed", () => {
+  // Fenêtre fermée mais Hush gardé en fond : on ne quitte pas (la fenêtre est seulement cachée)
+  if (!quitting && bgCfg().keepRunning && win && !win.isDestroyed()) return;
   if (localSession) localSession.stop();
   if (streamKit) streamKit.stop();
   if (botLink) botLink.stop();
@@ -486,9 +670,12 @@ ipcMain.handle("config:save", (_e, { mode, botServer, clientId, clientSecret, re
     data.clientId = String(clientId || "").trim();
     data.redirectUri = String(redirectUri || "http://localhost").trim();
     if (clientSecret) data.clientSecret = seal(String(clientSecret).trim());
+    // Plus d'appli à soi (testeur de l'appli Hush) : l'ancien secret ne doit pas servir avec l'appli Hush
+    if (!data.clientId) delete data.clientSecret;
   } else {
     const server = String(botServer || "").trim().replace(/\/$/, "");
-    if (server !== data.botServer) delete data.botToken;
+    // Même serveur écrit autrement (adresse par défaut, barre finale) : le compte lié est gardé
+    if (server !== botStore.getServer().replace(/\/$/, "")) delete data.botToken;
     data.botServer = server;
   }
   useMode(mode);
@@ -542,22 +729,28 @@ ipcMain.handle("friends:op", async (_e, op, arg) => {
   try { return { data: await botLink.friends(String(op), arg) }; } catch (e) { return { error: e.message }; }
 });
 // Vue administrateur : le serveur revérifie à chaque demande
-ipcMain.handle("admin:op", async (_e, op) => {
-  try { return { data: await botLink.adminOp(String(op)) }; } catch (e) { return { error: e.message }; }
+ipcMain.handle("admin:op", async (_e, op, arg) => {
+  try { return { data: await botLink.adminOp(String(op), arg && typeof arg === "object" ? { id: String(arg.id || ""), role: String(arg.role || "") } : undefined) }; } catch (e) { return { error: e.message }; }
 });
 ipcMain.on("friends:presence", (_e, voice) => { if (botLink) botLink.presence(voice); });
 ipcMain.on("video:state", (_e, v) => { if (botLink) botLink.video(v); });
 ipcMain.on("video:rtc", (_e, to, data) => { if (botLink && Number.isInteger(to)) botLink.rtc(to, data); });
 ipcMain.handle("chat:send", (_e, text) => chatCall("send", String(text || "").slice(0, 1900)));
+ipcMain.handle("chat:upload", async (_e, name, bytes, text) => {
+  if (!botLink || !botLink.ws || botLink.ws.readyState !== 1) return { error: "Lie ton compte au bot Hush pour écrire dans le tchat." };
+  if (!(bytes instanceof Uint8Array) || bytes.length > 8 * 1024 * 1024) return { error: "Fichier trop lourd : 8 Mo au plus." };
+  try { return { data: await botLink.upload(String(name || "fichier").slice(0, 100), Buffer.from(bytes), String(text || "").slice(0, 1900)) }; } catch (e) { return { error: e.message }; }
+});
 ipcMain.handle("account:delete", async () => {
   try { await botLink.friends("delete"); } catch (e) { return { error: e.message }; }
   botLink.logout();
   return { ok: true };
 });
 ipcMain.handle("voice:home", () => (botLink.ws ? botLink.home().catch(() => null) : null));
+ipcMain.handle("voice:hasHush", (_e, ids) => (botLink.ws && Array.isArray(ids) ? botLink.hasHush(ids.filter((x) => /^\d{5,25}$/.test(String(x))).slice(0, 100)).catch(() => null) : null));
 ipcMain.handle("bot:info", async () => {
   const i = await botLink.info();
-  return i && { ...i, linked: !!(botLink.ws && botLink.ws.readyState === 1), admin: !!botLink.admin };
+  return i && { ...i, linked: !!(botLink.ws && botLink.ws.readyState === 1), admin: !!botLink.admin, role: botLink.role || "standard" };
 });
 ipcMain.handle("discord:channel", (_e, g, c) => { if (/^\d{5,25}$/.test(String(g)) && /^\d{5,25}$/.test(String(c))) safeOpen(`discord://-/channels/${g}/${c}`); });
 ipcMain.handle("discord:user", (_e, id) => { if (/^\d{5,25}$/.test(String(id))) safeOpen(`discord://-/users/${id}`); });
@@ -588,7 +781,23 @@ ipcMain.handle("music:volume", (_e, value) => {
   else if (musicSource === "spotify") return spotify.volume(v);
 });
 ipcMain.handle("sounds:list", () => sounds.list());
-ipcMain.handle("bg:pick", (e) => sounds.pickBackground(winOf(e)));
+ipcMain.handle("bg:pick", (e, kind) => sounds.pickBackground(winOf(e), kind));
+// Rich Presence : l'identifiant de l'appli Discord (connexion directe), sinon celui du bot (donné par son serveur)
+const presence = new Presence(async () => {
+  const c = store.getConfig();
+  if (c.clientId) return c.clientId;
+  if (c.serverClientId) return c.serverClientId;
+  try {
+    const info = await fetch(`${(c.botServer || DEFAULT_BOT_SERVER).replace(/\/$/, "")}/info`, { signal: AbortSignal.timeout(8000) }).then((r) => r.json());
+    const id = info && /^\d{17,20}$/.test(String(info.clientId)) ? String(info.clientId) : null;
+    if (id && store.setServerClientId) store.setServerClientId(id);
+    return id;
+  } catch { return null; }
+});
+ipcMain.on("presence:set", (_e, p) => presence.set(p));
+app.on("before-quit", () => presence.stop());
+// Fonds Wallpaper Engine déjà téléchargés (Windows) : relus à chaque ouverture de la galerie
+ipcMain.handle("we:list", () => { try { return wallpaperEngine.list(); } catch { return { available: false, items: [] }; } });
 ipcMain.handle("sounds:add", () => sounds.add(win));
 ipcMain.handle("sounds:lrc", (_e, id) => sounds.attachLrc(win, id));
 ipcMain.handle("sounds:remove", (_e, id) => sounds.remove(id));
@@ -616,10 +825,12 @@ ipcMain.handle("win:minimize", (e) => winOf(e).minimize());
 ipcMain.handle("win:maximize", (e) => { const w = winOf(e); w.isMaximized() ? w.unmaximize() : w.maximize(); });
 ipcMain.handle("win:close", (e) => winOf(e).close());
 ipcMain.handle("open:privacy", () => safeOpen("https://1999.organisationphantom.fr/confidentialite.html"));
+// Assistant « Ma propre appli Discord » : le portail des développeurs, où chacun crée son appli
+ipcMain.handle("open:devPortal", () => safeOpen("https://discord.com/developers/applications"));
 ipcMain.handle("win:reload", (e) => e.sender.reload()); // location.reload est bloqué par la protection will-navigate
 ipcMain.handle("win:fullscreen", (e) => { const w = winOf(e); w.setFullScreen(!w.isFullScreen()); });
 ipcMain.handle("win:pin", (e, on) => { const w = winOf(e); w.setAlwaysOnTop(!!on, "floating"); return w.isAlwaysOnTop(); });
-ipcMain.handle("win:mini", () => toggleMini());
+ipcMain.handle("win:mini", () => userToggleMini());
 
 // ——— Linux : quel bureau, et quel mode d'affichage (lu par lancer-hush.sh au démarrage) ———
 const linuxModeFile = () => path.join(app.getPath("userData"), "linux-display");
@@ -660,8 +871,9 @@ const WAYLAND_CAPTURE = process.platform === "linux" && !!(process.env.WAYLAND_D
 ipcMain.handle("capture:sources", async () => {
   if (WAYLAND_CAPTURE) return { portal: true, list: [] };
   const own = [win, mini].filter((w) => w && !w.isDestroyed()).map((w) => w.getMediaSourceId());
-  const list = await desktopCapturer.getSources({ types: ["screen", "window"], thumbnailSize: { width: 320, height: 180 } });
-  return { portal: false, list: list.filter((s) => !own.includes(s.id)).map((s) => ({ id: s.id, name: s.name, screen: s.id.startsWith("screen:"), thumb: s.thumbnail.toDataURL() })) };
+  // Grandes vignettes nettes et icône de chaque appli, comme le sélecteur de Discord
+  const list = await desktopCapturer.getSources({ types: ["screen", "window"], thumbnailSize: { width: 480, height: 270 }, fetchWindowIcons: true });
+  return { portal: false, list: list.filter((s) => !own.includes(s.id) && !s.thumbnail.isEmpty()).map((s) => ({ id: s.id, name: s.name, screen: s.id.startsWith("screen:"), thumb: s.thumbnail.toDataURL(), icon: s.appIcon && !s.appIcon.isEmpty() ? s.appIcon.resize({ width: 32, height: 32 }).toDataURL() : null })) };
 });
 // "self" : la fenêtre Hush qui demande (pour un clip) ; sinon l'écran / la fenêtre choisi
 ipcMain.handle("capture:pick", (e, p) => {
@@ -685,10 +897,66 @@ ipcMain.handle("clip:end", (_e, id) => new Promise((resolve) => {
   const c = clips.get(id);
   if (!c) return resolve(null);
   clips.delete(id);
-  c.stream.end(() => resolve(c.file));
+  c.stream.end(() => {
+    // Clip pris en plein jeu (fenêtre de Hush pas au premier plan) : une notification Windows le confirme
+    if (!(win && !win.isDestroyed() && win.isFocused()) && Notification.isSupported()) {
+      const n = new Notification({ title: "Clip enregistré", body: path.basename(c.file) + " · clique pour l'ouvrir", icon: ICON, silent: true });
+      n.on("click", () => shell.showItemInFolder(c.file));
+      n.show();
+    }
+    resolve(c.file);
+  });
 }));
 ipcMain.handle("clip:show", (_e, file) => {
   const f = path.resolve(String(file || ""));
   if (f.startsWith(clipsDir() + path.sep)) shell.showItemInFolder(f); else shell.openPath(clipsDir());
 });
-ipcMain.handle("win:main", () => { if (win && !win.isDestroyed()) { if (win.isMinimized()) win.restore(); win.focus(); } });
+let discordBtn = null;
+ipcMain.handle("dcbtn:get", () => ({ supported: process.platform === "win32", on: data.discordBtn !== false, style: data.dcBtnStyle || null }));
+ipcMain.handle("dcbtn:style", (_e, st) => {
+  const hex = (v, d) => (/^#[0-9a-f]{6}$/i.test(String(v)) ? String(v) : d);
+  data.dcBtnStyle = { shape: ["pill", "soft", "round", "outline"].includes(st && st.shape) ? st.shape : "pill", c1: hex(st && st.c1, "#ff4fa3"), c2: hex(st && st.c2, "#a35cff") };
+  persist();
+  if (discordBtn) discordBtn.restyle();
+  return data.dcBtnStyle;
+});
+ipcMain.handle("dcbtn:set", (_e, on) => {
+  data.discordBtn = !!on; persist();
+  if (discordBtn) { if (on) discordBtn.start(); else discordBtn.stop(); }
+  return data.discordBtn;
+});
+ipcMain.handle("win:main", () => bringToFront());
+// Ramène Hush devant tout (Windows refuse souvent le focus à une appli en arrière-plan : on passe un instant « au-dessus »)
+function bringToFront() {
+  if (!win || win.isDestroyed()) return;
+  if (win.isMinimized()) win.restore();
+  win.show();
+  const top = win.isAlwaysOnTop();
+  win.setAlwaysOnTop(true);
+  win.moveTop();
+  win.focus();
+  if (!top) setTimeout(() => { if (win && !win.isDestroyed()) win.setAlwaysOnTop(false); }, 400);
+}
+// « Aller sur Discord » : Hush se range (même épinglé au premier plan), puis Discord passe devant
+ipcMain.handle("discord:go", () => {
+  if (win && !win.isDestroyed()) win.minimize();
+  // Discord ouvert : on ramène juste sa fenêtre, sur la page où tu étais. Fermé : on le lance.
+  if (process.platform === "win32" && discordBtn) discordBtn.focusDiscord().then((found) => { if (!found) safeOpen("discord://"); });
+  else safeOpen("discord://");
+});
+// Inviter le bot : on ouvre la page Discord, puis on revient sur Hush dès que le bot a rejoint un nouveau serveur
+let inviteWatch = null;
+ipcMain.handle("bot:invite", async (_e, url) => {
+  if (!/^https:\/\/discord\.com\//.test(String(url))) return;
+  const count = async () => { try { const r = await fetch(botLink.server() + "/info", { signal: AbortSignal.timeout(4000) }); const j = await r.json(); return j.servers ?? null; } catch { return null; } };
+  const before = await count();
+  safeOpen(url);
+  clearInterval(inviteWatch);
+  if (before == null) return;
+  const until = Date.now() + 5 * 60_000;
+  inviteWatch = setInterval(async () => {
+    if (Date.now() > until) return clearInterval(inviteWatch);
+    const n = await count();
+    if (n != null && n > before) { clearInterval(inviteWatch); bringToFront(); send("bot:invited", n); }
+  }, 3000);
+});

@@ -4,7 +4,7 @@ const fs = require("fs");
 const path = require("path");
 const crypto = require("crypto");
 const https = require("https");
-const { spawn } = require("child_process");
+const { spawn, spawnSync } = require("child_process");
 const os = require("os");
 const extract = require("extract-zip");
 
@@ -187,13 +187,14 @@ class Installer {
   }
 
   // Lance le logiciel installé, séparé du launcher (il continue si on ferme le launcher)
-  launch(id, session) {
+  // extra : variables en plus pour le logiciel (ex. Hush lancé caché au démarrage du PC)
+  launch(id, session, extra = {}) {
     const s = this.installed(id);
     if (!s) throw new Error("Pas installé.");
     if (!fs.existsSync(s.exec)) throw new Error("Des fichiers manquent : clique sur Réparer.");
     let child;
     // La session passe par l'environnement du programme : invisible dans la liste des processus, contrairement aux arguments
-    const env = session ? { ...process.env, HUSH_SESSION: session } : process.env;
+    const env = { ...process.env, ...extra, ...(session ? { HUSH_SESSION: session } : {}) };
     // Mac : on lance le programme qui est dans l'appli (Hush.app/Contents/MacOS/Hush). « open » ne transmettrait pas
     // la session, et il faudrait se reconnecter à chaque lancement.
     if (process.platform === "darwin" && s.exec.endsWith(".app")) {
@@ -203,10 +204,53 @@ class Installer {
     }
     // Linux : Ubuntu 24.04+ bloque le bac à sable de Chromium pour les applis non installées par le système,
     // les applis Electron plantent au démarrage sans --no-sandbox
+    else if (process.platform === "win32") {
+      // Une ancienne version qui tourne encore (lancée au démarrage du PC avant la mise à jour) garderait la place :
+      // la nouvelle se fermerait aussitôt en lui passant la main. On l'arrête, puis on efface ses fichiers.
+      if (stopOldWindows(path.join(this.appsDir, id), s.dir)) this.cleanOld();
+      return launchWindows(s.exec, env);
+    }
     else child = spawn(s.exec, process.platform === "linux" ? linuxArgs() : [], { detached: true, stdio: "ignore", cwd: path.dirname(s.exec), env });
     child.on("error", () => {});
     child.unref();
   }
+}
+
+// Arrête les programmes lancés depuis une autre version que celle installée (dossier apps/<id>/<ancienne version>)
+function stopOldWindows(appDir, keepDir) {
+  try {
+    const others = fs.readdirSync(appDir).map((v) => path.join(appDir, v)).filter((p) => p.toLowerCase() !== keepDir.toLowerCase());
+    if (!others.length) return false;
+    const q = (x) => "'" + (x + "\\").replace(/'/g, "''") + "'";
+    const cond = others.map((p) => `$_.Path.StartsWith(${q(p)}, 'OrdinalIgnoreCase')`).join(" -or ");
+    spawnSync("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command",
+      `Get-Process | Where-Object { $_.Path -and (${cond}) } | Stop-Process -Force; Start-Sleep -Milliseconds 600`],
+      { timeout: 8000, windowsHide: true });
+    return true;
+  } catch { return false; }
+}
+
+// Windows : lancement direct. S'il échoue (« spawn UNKNOWN » : un antivirus, Smart App Control ou un fichier bloqué
+// par Windows), on repasse par l'explorateur (« start ») : il sait lancer ce que le lancement direct refuse, et
+// sinon c'est Windows lui-même qui affiche pourquoi il bloque Hush (au lieu d'un message incompréhensible).
+function launchWindows(exe, env) {
+  const viaExplorer = () => {
+    const c = spawn("cmd.exe", ["/d", "/s", "/c", `start "" "${exe}"`], { detached: true, stdio: "ignore", cwd: path.dirname(exe), env, windowsVerbatimArguments: true, windowsHide: true });
+    c.on("error", () => {});
+    c.unref();
+  };
+  // Fichier marqué « venu d'Internet » : Windows peut le bloquer sans rien dire. On enlève la marque (sans risque : Hush
+  // vient du catalogue signé du launcher).
+  try { fs.rmSync(exe + ":Zone.Identifier", { force: true }); } catch {}
+  let child;
+  try {
+    child = spawn(exe, [], { detached: true, stdio: "ignore", cwd: path.dirname(exe), env });
+  } catch (e) {
+    viaExplorer();
+    return;
+  }
+  child.on("error", () => viaExplorer());
+  child.unref();
 }
 
 // Le programme d'une appli Mac : son nom est écrit dans Contents/Info.plist (CFBundleExecutable)

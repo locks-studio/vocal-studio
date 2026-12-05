@@ -22,7 +22,7 @@ const SHAPES = {
   squircle: { r: "30%", c: "none" },
 };
 const DEFAULTS = { skin: "nuit", layout: "strip", shape: "round", bg: "pinkspace", glow: 25, speed: 1, accent: null, names: true, cards: true, hideMuted: false, panel: true, demo: false, players: 99,
-  ring: "solid", pixel: false, camera: true, bgImage: null, bgColor: "#fcbbdd", bgColor2: "#9b7bff", bgZoom: 1, ringColor2: "#7c6cff", musicOn: true, lyricsOn: false, lyricsFx: "relief", lyricsSize: "1", lyricsEnergy: "1", lyricsColor: "accent", lyricsMixOff: [], lyricsPush: false, musicSource: "pc", volume: 0.8, playerColor: "accent", playerBg: "gradient", zoom: 0.55, tab: "general", chanNames: {}, playerW: null, playerPos: null, autoHide: true, font: "Syne", showMe: false, ringColor: null, ringFrom: "origin", voiceMin: 0.4, avShadow: false, bgBlur: 0, blurType: "gaussian", musicTitle: "MADARA-OST", musicCover: null, userPresets: [], notes: {}, userGain: {}, userVol: {}, localMuted: {}, hiddenUsers: [], clipAudio: true, namePos: "top", nameSize: 1, freePos: {}, squash: true, history: [], nameMask: "none", glitch: "off", glitchAmt: 0.5, glitchVoice: true, joinAnim: "pop", avOutline: false, avOutlineAuto: false, nameHover: true, vertNameTop: false, glitchStyle: "rgb", perf: "auto", chanStats: {}, favChans: [], homeSide: "top", reports: false, onboarded: false, adminView: true, avAnim: "db", menuFixed: true,
+  ring: "solid", pixel: false, camera: true, bgImage: null, bgColor: "#fcbbdd", bgColor2: "#9b7bff", bgZoom: 1, ringColor2: "#7c6cff", musicOn: true, lyricsOn: false, lyricsFx: "relief", lyricsSize: "1", lyricsEnergy: "1", lyricsColor: "accent", lyricsMixOff: [], lyricsPush: false, musicSource: "pc", volume: 0.8, playerColor: "accent", playerBg: "gradient", playerStyle: "card", zoom: 0.55, tab: "general", chanNames: {}, playerW: null, playerPos: null, autoHide: true, font: "Chomsky", showMe: false, ringColor: null, ringFrom: "origin", voiceMin: 0.4, avShadow: false, bgBlur: 0, blurType: "gaussian", musicTitle: "MADARA-OST", musicCover: null, userPresets: [], notes: {}, userGain: {}, userVol: {}, localMuted: {}, hiddenUsers: [], clipAudio: true, namePos: "top", nameSize: 1, freePos: {}, squash: true, history: [], nameMask: "none", glitch: "off", glitchAmt: 0.5, glitchVoice: true, joinAnim: "pop", avOutline: false, avOutlineAuto: false, nameHover: true, vertNameTop: false, glitchStyle: "rgb", perf: "auto", chanStats: {}, favChans: [], homeSide: "top", homeBg: 1, homeVeilMode: "fade", bgFade: 0, uiDa: "home", nameFit: false, sbGuests: 7, nameShift: 0, friendColors: {}, camView: "tile", camDevice: "", clipLen: "30", clipSource: "screen", replayAuto: false, reports: false, onboarded: false, adminView: true, avAnim: "db", menuFixed: true, fxTv: false, avOutlineColor: "black", avOutlineCustom: "#ff4fa3", cursor: "system", cursorColor: "#ffffff", cursorSize: 24, cursorImg: null, myCursors: [], richPresence: true, sfx: true, sfxVol: 0.7, bgFit: "cover", bgPanX: 0.5, bgPanY: 0.5,
   // Overlay en jeu : emplacement (coin + décalage, en pixels), taille, écran, et ce qu'il affiche
   ov: { pos: "tl", x: 24, y: 24, w: 280, h: 420, screen: 0, layout: "column", ring: "same", names: true, anim: true, onlyTalk: false, hideMuted: false, opacity: 1 } };
 // Anciennes valeurs par défaut : un réglage jamais touché passe une fois aux nouvelles valeurs de base
@@ -46,7 +46,16 @@ function normS() {
   // L'ancien interrupteur « s'aplatit en rythme » devient le choix d'animation
   if (!S.avAnimMig) { if (S.squash === false) S.avAnim = "off"; S.avAnimMig = true; }
   if (!["db", "rhythm", "off"].includes(S.avAnim)) S.avAnim = "db";
-  if (!["looks", "general", "avatars", "effets", "anim", "fond", "theme", "sound", "video", "overlay", "account"].includes(S.tab)) S.tab = "general";
+  if (!["looks", "general", "avatars", "names", "effets", "anim", "fond", "theme", "cursor", "sound", "video", "window", "overlay", "account"].includes(S.tab)) S.tab = "general";
+  // 0.6.2 : flammes, glitch, neige télé, Spotify et le menu à taille variable retirés
+  if (S.ring === "flame") S.ring = "aura";
+  if (S.ov && S.ov.ring === "flame") S.ov = { ...S.ov, ring: "aura" };
+  if (S.nameMask === "snow" || S.nameMask === "glitch") S.nameMask = "none";
+  S.glitch = "off";
+  if (S.musicSource === "spotify") S.musicSource = "pc";
+  S.menuFixed = true;
+  if (!S.avOcMig) { S.avOutlineColor = S.avOutlineAuto ? "auto" : "black"; S.avOcMig = true; }
+  if (!S.camTileMig) { if (S.camView === "stream") S.camView = "tile"; S.camTileMig = true; }
   // Réglages retirés : on bascule sur ce qui les remplace
   if (S.layout === "lyrics") S.layout = "strip";
   if (S.joinAnim === "glitch") S.joinAnim = "pop"; // arrivée « glitch » retirée
@@ -57,7 +66,7 @@ function normS() {
   if (S.ring === "energy") S.ring = "aura";
   // Passage au rose pâle : le lecteur prend la couleur d'accent (une seule fois : « Pochette » reste au choix)
   if (!S.playerPink) { S.playerColor = "accent"; S.playerPink = true; }
-  if (S.pixel) { S.font = "Silkscreen"; S.pixel = false; }
+  if (S.pixel) { S.font = "Minecraft"; S.pixel = false; }
   S.cards = false;
   S.skin = "nuit";
   if (["pulse", "stars", "topo"].includes(S.bg)) S.bg = "space";
@@ -150,14 +159,78 @@ function avatarDuo(m) {
   avDuos.set(key, p);
   return p;
 }
+// Ambilight : les couleurs tout autour du bord de la photo, pour un anneau qui les prolonge
+const ambiCache = new Map();
+function ambiColors(m) {
+  const key = m.avatar || "";
+  if (ambiCache.has(key)) return ambiCache.get(key);
+  const p = new Promise((res) => {
+    if (!m.avatar) return res(null);
+    const i = new Image();
+    i.crossOrigin = "anonymous";
+    i.onload = () => {
+      try {
+        const N = 32, c = document.createElement("canvas");
+        c.width = c.height = N;
+        const x = c.getContext("2d", { willReadFrequently: true });
+        x.drawImage(i, 0, 0, N, N);
+        const d = x.getImageData(0, 0, N, N).data;
+        const stops = [];
+        let ar = 0, ag = 0, ab = 0;
+        for (let k = 0; k < 16; k++) {
+          // Angle CSS : 0° en haut, sens des aiguilles d'une montre
+          const ang = (k / 16) * Math.PI * 2;
+          let r = 0, g = 0, b = 0, n = 0;
+          for (const rad of [12.5, 13.5, 14.5]) {
+            const px = Math.round(N / 2 + Math.sin(ang) * rad), py = Math.round(N / 2 - Math.cos(ang) * rad);
+            const o = (Math.max(0, Math.min(N - 1, py)) * N + Math.max(0, Math.min(N - 1, px))) * 4;
+            r += d[o]; g += d[o + 1]; b += d[o + 2]; n++;
+          }
+          r /= n; g /= n; b /= n; ar += r; ag += g; ab += b;
+          // Un peu plus vif, comme une lumière
+          const mx = Math.max(r, g, b), mn = Math.min(r, g, b), boost = mx - mn < 30 ? 1 : 1.25;
+          const f = (v) => Math.max(0, Math.min(255, Math.round(mx - (mx - v) * boost + 18)));
+          stops.push(`rgb(${f(r)} ${f(g)} ${f(b)})`);
+        }
+        const hx = (v) => Math.round(v / 16).toString(16).padStart(2, "0");
+        const avg = "#" + hx(ar) + hx(ag) + hx(ab);
+        res({ conic: `conic-gradient(from 0deg, ${stops.join(", ")}, ${stops[0]})`, a: stops[0], b: stops[8], avg });
+      } catch { res(null); }
+    };
+    i.onerror = () => res(null);
+    i.src = m.avatar;
+  });
+  ambiCache.set(key, p);
+  return p;
+}
+const ringVarsOn = (st, a, b) => {
+  st.setProperty("--ring1", a); st.setProperty("--ring2", b);
+  st.setProperty("--aura1", `color-mix(in srgb, ${a} 85%, transparent)`);
+  st.setProperty("--aura2", `color-mix(in srgb, ${b} 60%, transparent)`);
+  st.setProperty("--aura3", `color-mix(in srgb, ${b} 40%, transparent)`);
+};
 // Pose (ou retire) les couleurs de l'anneau propres à chaque membre
 function tileRing(t) {
   const st = t.el.style;
-  if (S.ringFrom !== "avatar") {
-    t.duo = null;
-    for (const k of ["--ring1", "--ring2", "--aura1", "--aura2", "--aura3"]) st.removeProperty(k);
+  const clear = () => { t.duo = null; for (const k of ["--ring1", "--ring2", "--aura1", "--aura2", "--aura3", "--ring-conic"]) st.removeProperty(k); };
+  if (S.ringFrom === "friends") {
+    clear();
+    const c = (S.friendColors || {})[t.data.id];
+    if (c) { t.duo = { a: c, b: mixWhite(c, 0.45) }; ringVarsOn(st, c, t.duo.b); }
     return;
   }
+  if (S.ringFrom === "ambi") {
+    ambiColors(t.data).then((c) => {
+      if (S.ringFrom !== "ambi" || !t.el.isConnected) return;
+      clear();
+      if (!c) return;
+      t.duo = { a: c.a, b: c.b };
+      ringVarsOn(st, c.a, c.b);
+      st.setProperty("--ring-conic", c.conic);
+    });
+    return;
+  }
+  if (S.ringFrom !== "avatar") return clear();
   avatarDuo(t.data).then((c) => {
     if (S.ringFrom !== "avatar" || !t.el.isConnected) return;
     t.duo = c;
@@ -166,6 +239,13 @@ function tileRing(t) {
     st.setProperty("--aura2", `color-mix(in srgb, ${c.b} 60%, transparent)`);
     st.setProperty("--aura3", `color-mix(in srgb, ${c.b} 40%, transparent)`);
   });
+}
+
+// Ombre portée : un halo flou aux couleurs du bord de la photo (comme l'Ambilight), quel que soit le mode d'anneau
+function tileDrop(t) {
+  if (!S.avShadow || !t.data || !t.data.avatar || t.dropFor === t.data.avatar) return;
+  t.dropFor = t.data.avatar;
+  ambiColors(t.data).then((c) => { if (c && t.el.isConnected) t.el.style.setProperty("--drop-conic", c.conic); });
 }
 
 // Couleur dominante d'une photo de profil (la plus vive), pour le contour « couleur de l'avatar »
@@ -224,6 +304,7 @@ function updateTile(t, m) {
     else t.el.style.setProperty("--oc-auto", `hsl(${hue(m.id)} 62% 54%)`);
     t.data = { ...t.data, id: m.id, avatar: m.avatar };
     tileRing(t);
+    tileDrop(t);
   }
   t.chips.innerHTML = m.deaf ? `<span class="chip">Sourdine</span>` : m.muted ? `<span class="chip">Muet</span>` : "";
   t.el.classList.toggle("muted", m.muted || m.deaf);
@@ -454,7 +535,7 @@ async function renderSetup(card, screen) {
   };
   segBtn("bot", "Avec le bot");
   segBtn("streamkit", "Sans bot");
-  segBtn("local", "Connexion directe (testeurs)");
+  segBtn("local", "Connexion directe");
 
   // Sans bot : la connexion directe sous l'identité de StreamKit, l'overlay officiel de Discord
   const skBox = el("div", { class: "setup-box" });
@@ -465,23 +546,45 @@ async function renderSetup(card, screen) {
   botBox.append(el("p", {}, "Le bot Hush rejoint ton salon vocal et transmet qui parle. Ça marche pour tout le monde, il suffit que le bot soit invité sur le serveur."),
     f("Adresse du serveur Hush", "cfgServer", cfg.botServer, { placeholder: "https://…" }));
 
-  // Mode direct (RPC) : réservé à toi et à tes testeurs
+  // Mode direct (RPC). Discord limite l'appli Hush à 50 testeurs : chacun peut donc créer SA propre appli
+  // Discord (gratuit, 2 minutes) ; son créateur n'a pas cette limite. Un assistant en 3 étapes guide tout.
   const localBox = el("div", { class: "setup-box" });
-  // Rien à remplir : Hush lit le Discord ouvert sur ce PC, et le serveur Hush fait l'échange secret.
-  // Les identifiants ne servent qu'au propriétaire de l'appli (rangés dans « Avancé »).
-  const intro = el("p", {}, "Hush lit directement ton Discord ouvert sur ce PC : il voit tous tes vocaux, sur n'importe quel serveur, et tes appels. Rien à remplir. Il faut juste que le créateur de Hush t'ait ajouté comme testeur de l'appli (tu reçois une invitation Discord à accepter).");
-  const adv = el("details", { class: "setup-adv" });
-  adv.append(el("summary", {}, "Avancé (créateur de l'appli seulement)"),
-    f("Client ID", "cfgId", cfg.clientId, { inputmode: "numeric", placeholder: "Vide = celui du serveur Hush" }),
-    f("Client Secret", "cfgSecret", "", { type: "password", placeholder: cfg.hasSecret ? "Déjà enregistré (laisse vide pour le garder)" : "Vide = échange par le serveur Hush" }),
-    f("URL de redirection (la même que sur le portail)", "cfgRedirect", cfg.redirectUri));
-  localBox.append(intro, adv);
+  const intro = el("p", {}, "Hush lit directement ton Discord ouvert sur ce PC : tous tes vocaux, sur n'importe quel serveur, tes appels privés, ton micro et le volume de chacun.");
+  let sub = cfg.mode === "local" && !cfg.clientId ? "tester" : "mine";
+  const subSeg = el("div", { class: "seg two", role: "group", "aria-label": "Quelle appli Discord" });
+  const subBtn = (v, label) => { const b = button(label, "", () => { sub = v; show(); }); b.dataset.v = v; subSeg.appendChild(b); };
+  subBtn("mine", "Ma propre appli");
+  subBtn("tester", "Je suis testeur de Hush");
+  // L'assistant : chaque étape a son bouton (ouvrir le portail, copier l'adresse), puis on colle 2 codes
+  const mine = el("div", { class: "myapp" });
+  const step = (n, title, text, ...extra) => {
+    const d = el("div", { class: "myapp-step" });
+    const h = el("div", { class: "myapp-h" }); h.append(el("b", { class: "myapp-n" }, String(n)), el("span", {}, title));
+    d.append(h, el("p", {}, text), ...extra);
+    return d;
+  };
+  const copyBtn = (label, text) => button(label, "ghost", async () => { await window.studio.voice.copy(text); showToast(`« ${text} » copié`); });
+  mine.append(
+    el("p", { class: "myapp-why" }, "Discord ne laisse que 50 personnes utiliser l'appli de Hush. Avec ta propre appli (gratuite, 2 minutes), tu n'as aucune limite : tu en es le créateur."),
+    step(1, "Crée ton appli", "Ouvre le portail des développeurs de Discord (connecte-toi si besoin). Clique sur « New Application » en haut à droite, appelle-la « Hush », coche la case et clique « Create ».",
+      actions(button("Ouvrir le portail Discord", "cta", () => window.studio.account.devPortal()))),
+    step(2, "Ajoute l'adresse de retour", "Dans le menu à gauche, va dans « OAuth2 ». Dans « Redirects », clique « Add Redirect », colle http://localhost puis clique « Save Changes » en bas.",
+      actions(copyBtn("Copier http://localhost", "http://localhost"))),
+    step(3, "Colle tes 2 codes ici", "Toujours dans « OAuth2 » : copie le « Client ID ». Puis clique « Reset Secret », confirme, et copie le secret qui s'affiche (il ne se montre qu'une fois).",
+      f("Client ID", "cfgId", cfg.clientId, { inputmode: "numeric", placeholder: "Une suite de 17 à 20 chiffres" }),
+      f("Client Secret", "cfgSecret", "", { type: "password", placeholder: cfg.hasSecret && cfg.clientId ? "Déjà enregistré (laisse vide pour le garder)" : "Le secret copié à l'étape 3" })),
+    step(4, "Connecte-toi", "Clique « Enregistrer et connecter » en bas. Discord s'ouvre et te demande d'autoriser ton appli : clique « Autoriser ». C'est fini, pour toujours sur ce PC."));
+  const err = el("p", { class: "err" }); err.hidden = true;
+  const tester = el("p", { class: "hint" }, "Rien à remplir : il faut juste que le créateur de Hush t'ait ajouté comme testeur de son appli (tu reçois une invitation Discord à accepter).");
+  localBox.append(intro, subSeg, mine, tester, err);
 
   function show() {
     seg.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", b.dataset.v === mode));
+    subSeg.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", b.dataset.v === sub));
     botBox.hidden = mode !== "bot";
     localBox.hidden = mode !== "local";
     skBox.hidden = mode !== "streamkit";
+    mine.hidden = sub !== "mine"; tester.hidden = sub !== "tester"; err.hidden = true;
     $("#cfgServer").required = mode === "bot";
 
   }
@@ -493,12 +596,21 @@ async function renderSetup(card, screen) {
   form.appendChild(row);
   form.onsubmit = async (e) => {
     e.preventDefault();
+    // Ma propre appli : on vérifie les 2 codes avant d'aller plus loin (erreurs fréquentes : espaces, mauvais champ)
+    const id = $("#cfgId").value.replace(/\s/g, ""), secret = $("#cfgSecret").value.trim();
+    if (mode === "local" && sub === "mine") {
+      const bad = !/^\d{17,20}$/.test(id) ? "Le Client ID est une suite de 17 à 20 chiffres : recopie-le depuis « OAuth2 » (bouton Copy)."
+        : !secret && !(cfg.hasSecret && cfg.clientId === id) ? "Colle aussi le Client Secret (étape 3 : « Reset Secret » puis copie)."
+        : secret && (secret.length < 20 || /^\d+$/.test(secret)) ? "Ce Client Secret n'a pas l'air bon : c'est une suite de lettres et de chiffres, pas le Client ID."
+        : "";
+      if (bad) { err.textContent = bad; err.hidden = false; return; }
+    }
     editingConfig = false;
     if (S.demo) setDemo(false, true);
     await window.studio.config.save(mode === "bot"
       ? { mode, botServer: $("#cfgServer").value }
       : mode === "streamkit" ? { mode }
-      : { mode, clientId: $("#cfgId").value, clientSecret: $("#cfgSecret").value, redirectUri: $("#cfgRedirect").value });
+      : sub === "mine" ? { mode, clientId: id, clientSecret: secret, redirectUri: "http://localhost" } : { mode, clientId: "", clientSecret: "", redirectUri: "http://localhost" });
   };
   card.appendChild(form);
   show();
@@ -545,6 +657,8 @@ function setSandbox(on, quiet) {
   }
   document.body.classList.toggle("sandbox", !!sandbox);
   $("#sandboxPill").hidden = !sandbox;
+  $("#sbGuests").hidden = !sandbox;
+  sbGuestsSync();
   syncTiles(); renderChrome();
 }
 function sandboxTick() {
@@ -556,7 +670,8 @@ function sandboxTick() {
   if (!sb.talk) me.speaking = false;
   me.level = me.speaking ? Math.max(0.15, Math.min(1, (me.level || 0.5) + (Math.random() - 0.5) * 0.5)) : 0;
   // Invités fictifs : même petit jeu que le mode démo
-  const want = sb.guests ? Math.max(0, S.players - 1) : 0;
+  // Nombre de personnes : la barre verticale en haut à gauche (propre au mode Personnaliser)
+  const want = Math.max(0, Math.min(23, (S.sbGuests || 1) - 1));
   if (state.members.length - 1 !== want) {
     state.members = [me, ...demoMembers().slice(1, 1 + want)];
     syncTiles(); renderChrome();
@@ -569,9 +684,14 @@ function sandboxTick() {
     m.level = m.speaking ? Math.max(0.1, Math.min(1, (m.level || 0.5) + (Math.random() - 0.5) * 0.5)) : 0;
   }
 }
+// La barre du mode Personnaliser passe au-dessus des paramètres (même ouverts au centre) : « Quitter » ne tombe
+// plus sur le fond des paramètres, qui les fermait
+if (!MINI) document.body.append($("#sandboxPill"), $("#sbGuests"));
 $("#sandboxQuit").onclick = () => setSandbox(false);
 $("#sandboxTalk").onclick = () => { sandbox.talk = !sandbox.talk; $("#sandboxTalk").classList.toggle("on", sandbox.talk); };
-$("#sandboxGuests").onclick = () => { sandbox.guests = !sandbox.guests; $("#sandboxGuests").classList.toggle("on", sandbox.guests); };
+// Barre verticale : combien de personnes dans le vocal simulé (toi compris)
+const sbGuestsSync = () => { $("#sbGuestsRange").value = S.sbGuests || 1; $("#sbGuestsOut").textContent = String(S.sbGuests || 1); };
+$("#sbGuestsRange").oninput = (e) => { S.sbGuests = +e.target.value; sbGuestsSync(); save(); };
 
 // Pseudos d'exemple : Locks d'abord (c'est « toi » dans la démo), puis la bande, dans l'ordre de priorité
 const DEMO_ME = "Locks";
@@ -731,9 +851,9 @@ let lastL = null;
 let L = "strip"; // disposition affichée (la choisie, ou « stream » quand une vidéo est à l'image)
 function layout() {
   const feat = featureSource();
-  L = feat ? "stream" : S.layout;
-  const vert = !!S.vertical && ["strip", "film", "cinema", "grid", "discord"].includes(L);
-  stage.className = "stage " + (L === "film" ? "cinema film" : L) + (vert ? " vertical" : "");
+  L = feat ? "stream" : camsIn3D() && !MINI ? "film" : S.layout;
+  const vert = !!S.vertical && ["strip", "film", "plunge", "cinema", "grid", "discord"].includes(L);
+  stage.className = "stage " + (L === "film" ? "cinema film" : L === "plunge" ? "cinema film plunge" : L) + (vert ? " vertical" : "");
   renderFeature(feat);
   mainEl.classList.toggle("cam-move", camLayout());
   if (!camLayout()) { view.lock = null; view.y = 0; }
@@ -767,7 +887,7 @@ function layout() {
   // Les dispositions animées (bande, cinéma, libre) placent les avatars à chaque image : on ne les remet
   // à zéro que si la disposition change, sinon ils se retrouveraient empilés le temps d'une image
   // (c'était le chevauchement pendant qu'on modifie un réglage)
-  const moving = ["strip", "cinema", "film", "free"].includes(L);
+  const moving = ["strip", "cinema", "film", "plunge", "free"].includes(L);
   const fresh = L !== lastL;
   lastL = L;
   for (const t of tiles.values()) {
@@ -778,7 +898,7 @@ function layout() {
   placeMusic();
   $("#lyricsScene").hidden = L !== "lyrics";
   if (fresh || !moving) for (const t of tiles.values()) { t.el.style.filter = t.el.style.zIndex = t.el.style.opacity = t.el.style.visibility = ""; t.vis = 1; }
-  if (L === "cinema" || L === "film") {
+  if (L === "cinema" || L === "film" || L === "plunge") {
     // En vertical, on échange largeur et hauteur : les avatars s'alignent en hauteur
     const [a, b] = vert ? [W, H] : [H, W];
     const c = Math.round(Math.max(40, Math.min(a * (n <= 2 ? 0.62 : n <= 4 ? 0.52 : 0.45), b * (n <= 2 ? 0.3 : 0.24), 420) * S.zoom));
@@ -835,18 +955,57 @@ function feeds() {
   return out;
 }
 let featPin = ""; // « id|kind » choisi à la main dans le sélecteur
+const camsIn3D = () => S.camView === "film" && feeds().some((f) => f.kind === "cam");
+// Caméras gardées dans les avatars (Cinéma 3D, ou « Dans ma disposition ») : pas de vue stream pour elles
+const camInTile = (f) => f.kind === "cam" && (S.camView === "film" || S.camView === "tile");
 function featureSource() {
   if (MINI || ["discord", "lyrics"].includes(S.layout)) return null;
-  const list = feeds();
+  const list = feeds().filter((f) => !camInTile(f));
   // Ordre : le flux choisi, l'écran d'un ami, le mien, la caméra d'un ami, la mienne
   return list.find((f) => `${f.id}|${f.kind}` === featPin) || list.find((f) => f.kind === "screen" && !f.mine)
     || list.find((f) => f.kind === "screen") || list.find((f) => !f.mine) || list[0] || null;
 }
 let featKey = "", featList = "";
+// Plusieurs caméras et aucun écran partagé, rien de verrouillé : elles s'affichent côte à côte
+const camGrid = (all) => !featPin && all.length >= 2 && all.every((x) => x.kind === "cam");
+// Tout le salon a sa caméra (au moins 2) : on ne montre que les caméras, sans le rang d'avatars
+const allCams = (all) => all.length >= 2 && [...tiles.values()].every((t) => all.some((x) => x.kind === "cam" && x.id === t.data.id));
+function renderCamGrid(all) {
+  const g = $("#featureGrid");
+  const key = all.map((x) => x.id).join(",");
+  if (g.dataset.key === key && !g.hidden) return;
+  g.dataset.key = key;
+  g.textContent = "";
+  const n = all.length, cols = n <= 2 ? n : n <= 4 ? 2 : 3;
+  g.style.setProperty("--cols", cols);
+  for (const x of all) {
+    const xt = tiles.get(x.id);
+    const cell = el("button", { class: "fg-cell", title: "Verrouiller cette caméra en grand" });
+    cell.dataset.id = x.id;
+    const vid = el("video", {});
+    Object.assign(vid, { muted: true, autoplay: true, playsInline: true });
+    vid.srcObject = x.stream;
+    vid.classList.toggle("mirror", x.mine);
+    vid.play().catch(() => {});
+    const tag = el("div", { class: "feature-tag" });
+    const im = el("img", { alt: "" });
+    im.src = (xt && xt.data.avatar) || "assets/discord-logo.png";
+    tag.append(im, el("span", {}, x.mine ? "Toi" : xt ? xt.data.name : ""));
+    cell.append(vid, tag, el("i", { class: "fg-lock" }, "🔒 Verrouiller"));
+    cell.onclick = () => { featPin = `${x.id}|cam`; layout(); };
+    g.appendChild(cell);
+  }
+}
 function renderFeature(f) {
   const box = $("#feature");
   box.hidden = !f;
-  const all = f ? feeds() : [];
+  const all = f ? feeds().filter((x) => !camInTile(x)) : [];
+  const grid = !!f && camGrid(all);
+  stage.classList.toggle("cams-only", grid && allCams(all));
+  $("#featureGrid").hidden = !grid;
+  $("#featureBox").hidden = grid;
+  if (grid) { renderCamGrid(all); $("#featurePick").hidden = true; featKey = "grid"; featList = ""; return; }
+  $("#featureGrid").dataset.key = "";
   const listKey = all.map((x) => `${x.id}|${x.kind}`).join(",");
   const key = f ? `${f.id}|${f.kind}` : "";
   const v = $("#featureVideo");
@@ -865,6 +1024,12 @@ function renderFeature(f) {
   const pick = $("#featurePick");
   pick.textContent = "";
   pick.hidden = all.length < 2;
+  // Une caméra verrouillée : « Toutes » revient aux caméras côte à côte
+  if (featPin && all.filter((x) => x.kind === "cam").length >= 2 && all.every((x) => x.kind === "cam")) {
+    const back = el("button", { class: "fp grid-back", title: "Revoir toutes les caméras côte à côte" }, "▦ Toutes");
+    back.onclick = () => { featPin = ""; layout(); };
+    pick.appendChild(back);
+  }
   for (const x of all) {
     const xt = tiles.get(x.id);
     const b = el("button", { class: "fp" + (x === f || (x.id === f.id && x.kind === f.kind) ? " on" : ""), role: "tab", title: x.kind === "screen" ? "Écran" : "Caméra" });
@@ -905,13 +1070,24 @@ Object.entries(SKINS).forEach(([k, v]) => {
   b.onclick = () => { S.skin = k; S.accent = null; apply(); };
   skinsEl.appendChild(b);
 });
-const SEGS = [["#namePosSeg", "namePos"], ["#layoutSeg", "layout"], ["#shapeSeg", "shape"], ["#ringSeg", "ring"], ["#ringFromSeg", "ringFrom"], ["#blurTypeSeg", "blurType"], ["#bgSeg", "bg"], ["#musicSrcSeg", "musicSource"], ["#lyricsFxSeg", "lyricsFx"], ["#lyricsSizeSeg", "lyricsSize"], ["#lyricsEnergySeg", "lyricsEnergy"], ["#lyricsColorSeg", "lyricsColor"], ["#playerColorSeg", "playerColor"], ["#playerBgSeg", "playerBg"], ["#nameMaskSeg", "nameMask"], ["#glitchSeg", "glitch"], ["#joinAnimSeg", "joinAnim"], ["#glitchStyleSeg", "glitchStyle"], ["#perfSeg", "perf"], ["#avAnimSeg", "avAnim"]];
+const SEGS = [["#namePosSeg", "namePos"], ["#layoutSeg", "layout"], ["#shapeSeg", "shape"], ["#ringSeg", "ring"], ["#ringFromSeg", "ringFrom"], ["#blurTypeSeg", "blurType"], ["#bgSeg", "bg"], ["#musicSrcSeg", "musicSource"], ["#lyricsFxSeg", "lyricsFx"], ["#lyricsSizeSeg", "lyricsSize"], ["#lyricsEnergySeg", "lyricsEnergy"], ["#lyricsColorSeg", "lyricsColor"], ["#playerColorSeg", "playerColor"], ["#playerBgSeg", "playerBg"], ["#playerStyleSeg", "playerStyle"], ["#nameMaskSeg", "nameMask"], ["#glitchSeg", "glitch"], ["#joinAnimSeg", "joinAnim"], ["#glitchStyleSeg", "glitchStyle"], ["#perfSeg", "perf"], ["#avAnimSeg", "avAnim"], ["#camViewSeg", "camView"], ["#uiDaSeg", "uiDa"], ["#avOutlineColorSeg", "avOutlineColor"]];
 SEGS.forEach(([id, key]) =>
   $(id).querySelectorAll("button").forEach((b) => (b.onclick = () => {
+    if (key === "bg" && b.dataset.v === "we") return openWe();
+    if (key === "bg" && (b.dataset.v === "image" || b.dataset.v === "video")) {
+      const want = b.dataset.v === "video" ? "video" : "image";
+      const own = S.bgImage && !isWeBg.of(S.bgImage) && (S.bgKind === "video") === (want === "video");
+      // Déjà choisi (2e clic) ou rien de ce type : on ouvre le choix du fichier
+      if (!own || b.getAttribute("aria-pressed") === "true") return pickBg(want);
+      S.bg = "image"; return apply();
+    }
+    // Changer de style de lecteur : il revient à sa taille par défaut, en bas à droite
+    if (key === "playerStyle" && S.playerStyle !== b.dataset.v) { S.playerW = null; S.playerPos = null; requestAnimationFrame(() => placeMusic()); }
     S[key] = b.dataset.v;
     apply();
-    if (key === "bg" && S.bg === "image" && !S.bgImage) pickBg();
   })));
+const isWeBg = () => S.bg === "image" && isWeBg.of(S.bgImage);
+isWeBg.of = (u) => /^vsmedia:\/\/we\//.test(u || "");
 
 /* ——— Musique en cours : Ce PC (Deezer…), compte Spotify ou saisie à la main ——— */
 let music = { status: "off", error: null, track: null }, sentSource = null;
@@ -1028,19 +1204,131 @@ function loadBgImg() {
   if (!src) return;
   const video = S.bgKind === "video";
   const m = document.createElement(video ? "video" : "img");
-  if (video) Object.assign(m, { muted: true, loop: true, autoplay: true, playsInline: true });
+  if (video) Object.assign(m, { muted: true, loop: true, autoplay: true, playsInline: true, preload: "auto", disablePictureInPicture: true, disableRemotePlayback: true });
+  m.crossOrigin = "anonymous"; // pour lire ses couleurs (texte blanc ou noir selon le fond)
   m.alt = "";
+  m.addEventListener(video ? "loadedmetadata" : "load", layoutBg);
   m.src = src;
   box.appendChild(m);
   if (video) m.play().catch(() => {});
 }
-async function pickBg() {
-  const r = await window.studio.bg.pick();
+// Taille du fond, sans perte de qualité : on calcule nous-mêmes la taille affichée (pas de zoom par « transform »,
+// qui adoucit l'image). « Remplir » couvre la fenêtre (une image d'un autre format est alors agrandie),
+// « Taille réelle » affiche un pixel de l'image par pixel de l'écran (jamais agrandie, toujours nette),
+// « Entière » montre toute l'image. Si elle dépasse, on la déplace en largeur ou en hauteur.
+function layoutBg() {
+  const box = $("#bgMedia"), m = box && box.firstElementChild;
+  const fit = ["cover", "native", "contain"].includes(S.bgFit) ? S.bgFit : "cover";
+  document.querySelectorAll("#bgFitSeg button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.v === fit)));
+  $("#bgPanX").value = S.bgPanX ?? 0.5; $("#bgPanY").value = S.bgPanY ?? 0.5;
+  if (!m) return;
+  const iw = m.naturalWidth || m.videoWidth, ih = m.naturalHeight || m.videoHeight;
+  const bw = box.clientWidth || innerWidth, bh = box.clientHeight || innerHeight;
+  if (!iw || !ih || !bw || !bh) return;
+  const dpr = devicePixelRatio || 1;
+  const base = fit === "native" ? 1 / dpr : fit === "contain" ? Math.min(bw / iw, bh / ih) : Math.max(bw / iw, bh / ih);
+  const s = base * (S.bgZoom || 1), w = iw * s, h = ih * s;
+  const px = S.bgPanX ?? 0.5, py = S.bgPanY ?? 0.5;
+  Object.assign(m.style, { position: "absolute", width: w + "px", height: h + "px", left: (bw - w) * px + "px", top: (bh - h) * py + "px", objectFit: "fill", transform: "none", maxWidth: "none", maxHeight: "none" });
+  $("#bgPanXRow").hidden = w <= bw + 1; $("#bgPanYRow").hidden = h <= bh + 1;
+  // Agrandie : on le dit, avec la taille de l'image, et la solution
+  const up = s * dpr;
+  $("#bgFitHint").textContent = up > 1.15
+    ? `Ton image fait ${iw}×${ih} : ici elle est agrandie ×${up.toFixed(1).replace(".", ",")}, donc un peu floue. « Taille réelle » la garde parfaitement nette ; déplace-la ensuite pour choisir la partie visible.`
+    : `Ton image fait ${iw}×${ih} : elle est affichée sans être agrandie, donc nette.`;
+}
+addEventListener("resize", () => requestAnimationFrame(layoutBg));
+
+// Hush caché ou réduit : la vidéo de fond se met en pause (elle reprend en revenant)
+document.addEventListener("visibilitychange", () => {
+  const v = $("#bgMedia video");
+  if (!v) return;
+  if (document.hidden) v.pause(); else v.play().catch(() => {});
+});
+async function pickBg(kind) {
+  const r = await window.studio.bg.pick(kind);
   if (!r) return;
   S.bgImage = r.url; S.bgKind = r.kind; S.bg = "image";
   apply();
 }
 $("#bgPick").onclick = pickBg;
+
+// ——— Wallpaper Engine : la galerie des fonds déjà téléchargés (Windows) ———
+let weItems = [];
+async function weCheck() {
+  if (!window.studio.bg.wallpaperEngine) return;
+  const r = await window.studio.bg.wallpaperEngine().catch(() => null);
+  weItems = (r && r.items) || [];
+  $("#wePick").dataset.ok = r && r.available ? "1" : "";
+  syncWePick();
+}
+function syncWePick() { $("#bgWe").hidden = !$("#wePick").dataset.ok; $("#wePick").hidden = !isWeBg() || !$("#wePick").dataset.ok; }
+// Filtres de la galerie : type, provenance, ordre
+const weF = { type: "all", src: "all", sort: "video" };
+const weType = (it) => (it.kind === "video" ? "video" : ["scene", "web"].includes(String(it.type || "").toLowerCase()) ? String(it.type).toLowerCase() : "other");
+document.querySelectorAll("#weFilters .we-chips").forEach((g) => g.querySelectorAll("button").forEach((b) => (b.onclick = () => { weF[g.dataset.f] = b.dataset.v; weRender(); })));
+function weRender() {
+  const q = $("#weSearch").value.trim().toLowerCase();
+  const grid = $("#weGrid");
+  grid.textContent = "";
+  document.querySelectorAll("#weFilters .we-chips").forEach((g) => g.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(weF[g.dataset.f] === b.dataset.v))));
+  const list = weItems.filter((it) => (!q || it.title.toLowerCase().includes(q))
+    && (weF.type === "all" || weType(it) === weF.type)
+    && (weF.src === "all" || (weF.src === "workshop" ? it.source === "workshop" : it.source !== "workshop")))
+    .sort((a, b) => (weF.sort === "video" ? (b.kind === "video") - (a.kind === "video") : 0) || a.title.localeCompare(b.title, "fr"));
+  if (!list.length) {
+    const p = document.createElement("p");
+    p.className = "hint";
+    p.textContent = weItems.length ? "Aucun fond ne correspond." : "Aucun fond trouvé. Abonne-toi à des fonds dans Wallpaper Engine (Workshop), puis rouvre cette fenêtre.";
+    grid.appendChild(p);
+    return;
+  }
+  for (const it of list) {
+    const b = document.createElement("button");
+    b.className = "share-src" + (S.bgImage === it.url ? " on" : "");
+    b.title = it.title;
+    if (it.preview) {
+      const img = document.createElement("img");
+      img.loading = "lazy"; img.alt = ""; img.src = it.preview;
+      b.appendChild(img);
+    } else {
+      const d = document.createElement("div"); d.className = "we-noprev"; b.appendChild(d);
+    }
+    const badge = document.createElement("i");
+    badge.className = "we-badge" + (it.kind === "video" ? " anim" : "");
+    badge.textContent = it.kind === "video" ? "Vidéo animée" : it.animated ? "Aperçu animé" : "Aperçu";
+    b.appendChild(badge);
+    const t = document.createElement("span"); t.textContent = it.title; b.appendChild(t);
+    // Le fond change tout de suite derrière ; la galerie reste ouverte pour en essayer d'autres
+    b.onclick = () => {
+      S.bgImage = it.url; S.bgKind = it.kind; S.bg = "image"; S.bgWePreview = it.preview || null;
+      apply();
+      grid.querySelectorAll(".share-src.on").forEach((x) => x.classList.remove("on"));
+      b.classList.add("on");
+    };
+    grid.appendChild(b);
+  }
+}
+// La galerie s'ouvre à gauche, au-dessus de tout ; les paramètres passent sur le côté droit le temps du choix
+document.body.appendChild($("#wePanel"));
+let weUndock = false;
+async function openWe() {
+  await weCheck();
+  $("#weSearch").value = "";
+  weRender();
+  if (S.panel && !$("#settingsWrap").classList.contains("docked")) { dockSettings(); weUndock = true; }
+  $("#wePanel").hidden = false;
+  $("#weSearch").focus();
+}
+function closeWe() {
+  $("#wePanel").hidden = true;
+  if (weUndock) { weUndock = false; $("#settingsWrap").classList.remove("docked"); syncDock(); }
+}
+$("#wePick").onclick = openWe;
+$("#weSearch").oninput = weRender;
+$("#weClose").onclick = closeWe;
+addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("#wePanel").hidden) { e.stopPropagation(); closeWe(); } }, true);
+weCheck();
 
 $("#musicPick").onclick = () => $("#musicFile").click();
 $("#musicFile").onchange = (e) => { const f = e.target.files[0]; if (f) readImage(f, 600, (d) => { S.musicCover = d; apply(); }); };
@@ -1108,12 +1396,12 @@ addEventListener("resize", () => placeMusic());
     S.playerPos = { r: mainEl.clientWidth - dockW() - drag.left - card.offsetWidth, b: mainEl.clientHeight - drag.top - card.offsetHeight };
     placeMusic();
   });
-  const end = () => { if (!drag) return; drag = null; card.classList.remove("resizing"); grab.classList.remove("active"); save(); };
+  const end = () => { if (!drag) return; drag = null; card.classList.remove("resizing"); grab.classList.remove("active"); save(); syncPlayerSize(); };
   grab.addEventListener("pointerup", end);
   grab.addEventListener("pointercancel", end);
-  grab.addEventListener("dblclick", () => { S.playerW = null; card.style.width = ""; requestAnimationFrame(placeMusic); save(); });
+  grab.addEventListener("dblclick", () => { S.playerW = null; apply(); requestAnimationFrame(placeMusic); });
   // Assez petite, la carte devient un mini-vinyle : la pochette, le disque qui dépasse et le bras, le titre dessous
-  new ResizeObserver(() => { const m = card.offsetWidth > 0 && card.offsetWidth < 240; if (m !== card.classList.contains("mp-mini")) { card.classList.toggle("mp-mini", m); placeMusic(); } }).observe(card);
+  // Carte ou mini-vinyle : c'est le réglage « Style » (Paramètres › Musique), plus la taille de la fenêtre
 
   // Déplacer : glisser la carte (pas ses boutons). Un simple clic reste un clic.
   let move = null;
@@ -1216,25 +1504,140 @@ $("#players").oninput = (e) => {
 $("#speed").oninput = (e) => { S.speed = +e.target.value; apply(); };
 $("#accent").oninput = (e) => { S.accent = e.target.value; apply(); };
 $("#accentReset").onclick = () => { S.accent = null; apply(); };
+$("#avOutlineCustom").oninput = (e) => { S.avOutlineCustom = e.target.value; S.avOutlineColor = "custom"; apply(); };
 $("#ringColor").oninput = (e) => { S.ringColor = e.target.value; if (S.ringFrom !== "duo") S.ringFrom = "custom"; apply(); };
 $("#nameSize").oninput = (e) => { S.nameSize = +e.target.value; apply(); };
+$("#nameShift").oninput = (e) => { S.nameShift = +e.target.value; apply(); };
+$("#nameShift").ondblclick = () => { S.nameShift = 0; apply(); };
+// « Adapter » : chaque pseudo prend la taille qu'il faut pour tenir en entier sous (ou sur) son avatar
+
+function fitNames() {
+  const on = !!S.nameFit;
+  document.body.classList.toggle("name-fit", on);
+  // Place libre autour de chaque avatar : jusqu'au voisin le plus proche sur la même ligne (à l'écran)
+  const boxes = [];
+  for (const t of tiles.values()) {
+    const a = t.el.querySelector(".av-wrap");
+    if (!a || !t.el.isConnected) continue;
+    const r = a.getBoundingClientRect();
+    // En 3D, un avatar derrière la caméra donne une boîte absurde : on l'ignore
+    if (r.width > 2 && r.width < innerWidth && r.height < innerHeight * 1.5) boxes.push([t, r]);
+  }
+  const spaceOf = (t) => {
+    const me = boxes.find((b) => b[0] === t);
+    if (!me || !me[1].width) return 0;
+    const r = me[1], cx = r.left + r.width / 2;
+    let d = Infinity;
+    for (const [o, q] of boxes) {
+      if (o === t || !q.width || Math.abs(q.top + q.height / 2 - (r.top + r.height / 2)) > Math.max(r.height, q.height) * 0.8) continue;
+      d = Math.min(d, Math.abs(q.left + q.width / 2 - cx));
+    }
+    // En unités de mise en page (sans le zoom 3D) : rapport à la largeur de l'avatar
+    return d === Infinity ? 2.6 : (d * 0.94) / r.width;
+  };
+  for (const t of tiles.values()) {
+    const name = t.el.querySelector(".name"), span = name && name.querySelector("span");
+    if (!name || !span) continue;
+    if (!on) { name.style.removeProperty("--nfit"); name.style.removeProperty("--nmax"); name.classList.remove("nm-cut"); continue; }
+    // Largeur du texte dans la mise en page (offsetWidth ignore le zoom du pseudo, la 3D et la mini-fenêtre),
+    // comparée à la largeur de l'avatar mesurée de la même façon : le résultat ne dépend pas de l'ajustement
+    // déjà posé, donc plus de valeur qui bouge toute seule
+    // (mesuré sur une copie invisible, sur une seule ligne, hors de la tuile : rien ne la coupe ni ne la zoome)
+    const cs = getComputedStyle(span);
+    const m = fitNames.m || (fitNames.m = Object.assign(document.body.appendChild(document.createElement("span")), { ariaHidden: "true" }));
+    m.style.cssText = `position:fixed;left:-9999px;top:0;visibility:hidden;white-space:nowrap;pointer-events:none;font:${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily};letter-spacing:${cs.letterSpacing};text-transform:${cs.textTransform}`;
+    m.textContent = span.textContent || "";
+    const width = m.offsetWidth + 6;
+    const av = t.el.querySelector(".av-wrap");
+    const avW = av ? av.offsetWidth : 100;
+    // Le pseudo peut déborder de l'avatar jusqu'à mi-chemin du voisin (jamais moins que l'avatar)
+    const room = Math.max(40, avW * Math.max(MINI ? 1.05 : 1.2, Math.min(3, spaceOf(t))));
+    const nk = S.nameSize || 1, fs = parseFloat(cs.fontSize) || 14;
+    // Taille réelle à l'écran : la 3D (Libre, Bande, Cinéma) rapetisse les avatars du fond, et leur pseudo avec
+    const box = boxes.find((b) => b[0] === t);
+    const k = box && avW ? Math.max(0.15, Math.min(3, box[1].width / avW)) : 1;
+    // Jamais illisible : au moins 12 px à l'écran (9 px en mini-fenêtre), quitte à grossir un peu le pseudo
+    const minFit = Math.min(2.2, (MINI ? 9 : 12) / (fs * nk * k));
+    const fit = Math.max(minFit, Math.min(1, room / Math.max(1, width * nk)));
+    const old = parseFloat(name.style.getPropertyValue("--nfit")) || 1;
+    if (Math.abs(old - fit) > 0.05) name.style.setProperty("--nfit", fit.toFixed(3)); // seuil large : pas de pseudo qui palpite quand la caméra bouge
+    // Trop long même à la taille minimum : coupé proprement avec « … »
+    const cut = width * nk * fit > room + 2;
+    const max = cut ? Math.floor(room / (nk * fit)) + "px" : "";
+    if (name.style.getPropertyValue("--nmax") !== max) { if (max) name.style.setProperty("--nmax", max); else name.style.removeProperty("--nmax"); }
+    name.classList.toggle("nm-cut", cut);
+  }
+}
+setInterval(() => { if (S.nameFit || document.body.classList.contains("name-fit")) fitNames(); }, 700);
+// Couleur d'anneau choisie pour un ami (mode « Couleur de mes amis »)
+function setFriendColor(id, color) {
+  S.friendColors = { ...(S.friendColors || {}) };
+  if (color) S.friendColors[id] = color; else delete S.friendColors[id];
+  save();
+  for (const t of tiles.values()) if (t.data.id === id) tileRing(t);
+  drawFriendColors();
+}
+// Dans les paramètres : les personnes du salon, chacune avec sa couleur
+function drawFriendColors() {
+  const box = $("#friendColors");
+  box.hidden = S.ringFrom !== "friends";
+  if (box.hidden) return;
+  const meId = state.me && state.me.id;
+  // Toi en premier (ta propre couleur), puis les autres
+  const meM = (state.members || []).find((m) => m.id === meId) || (state.me && meId ? { id: meId, name: state.me.name, avatar: state.me.avatar } : null);
+  const ppl = [...(meM ? [{ ...meM, isMe: true }] : []), ...(state.members || []).filter((m) => m.id !== meId && !m.ghost)];
+  const sig = S.ringFrom + JSON.stringify(ppl.map((m) => m.id)) + JSON.stringify(S.friendColors || {});
+  if (box.dataset.sig === sig) return;
+  box.dataset.sig = sig;
+  box.textContent = "";
+  if (!ppl.length) { box.append(Object.assign(document.createElement("p"), { className: "hint", textContent: "Les personnes de ton vocal s'afficheront ici, avec leur couleur." })); return; }
+  for (const m of ppl.slice(0, 24)) {
+    const row = document.createElement("label");
+    row.className = "row fc-row";
+    const im = Object.assign(document.createElement("img"), { alt: "", src: m.avatar || "assets/discord-logo.png" });
+    const n = Object.assign(document.createElement("span"), { textContent: m.isMe ? `${m.name} (toi)` : m.name });
+    const inp = Object.assign(document.createElement("input"), { type: "color", value: (S.friendColors || {})[m.id] || "#ff8cc6" });
+    inp.oninput = () => setFriendColor(m.id, inp.value);
+    row.append(im, n, inp);
+    if ((S.friendColors || {})[m.id]) { const x = Object.assign(document.createElement("button"), { type: "button", className: "linkbtn", textContent: "Retirer" }); x.onclick = (e) => { e.preventDefault(); setFriendColor(m.id, null); }; row.append(x); }
+    box.append(row);
+  }
+}
 $("#voiceMin").oninput = (e) => { S.voiceMin = +e.target.value; apply(); };
+$("#sfxVol").oninput = (e) => { S.sfxVol = +e.target.value; apply(); };
+$("#sfxVol").onchange = () => Sfx.play("click"); // on entend le nouveau volume en lâchant le curseur
 $("#ringColor2").oninput = (e) => { S.ringColor2 = e.target.value; S.ringFrom = "duo"; apply(); };
 $("#bgColor").oninput = (e) => { S.bgColor = e.target.value; apply(); };
 $("#bgColor2").oninput = (e) => { S.bgColor2 = e.target.value; apply(); };
 $("#bgZoom").oninput = (e) => { S.bgZoom = +e.target.value; apply(); };
+$("#bgPanX").oninput = (e) => { S.bgPanX = +e.target.value; apply(); };
+$("#bgPanY").oninput = (e) => { S.bgPanY = +e.target.value; apply(); };
+document.querySelectorAll("#bgFitSeg button").forEach((b) => (b.onclick = () => { S.bgFit = b.dataset.v; S.bgZoom = 1; S.bgPanX = S.bgPanY = 0.5; apply(); }));
+// Accueil : opacité du fond (1 = fond bien visible, 0 = fond caché derrière un voile)
+$("#homeVeil").oninput = (e) => { S.homeBg = +e.target.value; apply(); };
+// Clic sur le logo de la barre : fondu ↔ flou
+$("#homeVeilMode").onclick = () => { S.homeVeilMode = S.homeVeilMode === "blur" ? "fade" : "blur"; apply(); };
+$("#bgFade").oninput = (e) => { S.bgFade = +e.target.value; apply(); };
+// Taille du lecteur musique : fixe (300 px par défaut), quelle que soit la taille de la fenêtre
+const PLAYER_W = 300;
+// Mini-vinyle : taille moyenne par défaut ; carte : 300 px
+const playerDefault = () => (S.playerStyle === "vinyl" ? 190 : PLAYER_W);
+function syncPlayerSize() { const w = S.playerW || playerDefault(); $("#playerSize").value = w; $("#playerSizeOut").textContent = w + " px"; }
+$("#playerSize").oninput = (e) => { S.playerW = +e.target.value; apply(); requestAnimationFrame(placeMusic); };
 $("#bgZoomReset").onclick = () => { S.bgZoom = 1; apply(); };
 $("#bgBlur").oninput = (e) => { S.bgBlur = +e.target.value; apply(); };
 $("#glitchAmt").oninput = (e) => { S.glitchAmt = +e.target.value; apply(); };
-const SWITCHES = ["camera", "names", "showMe", "hideMuted", "autoHide", "avShadow", "clipAudio", "vertical", "glitchVoice", "avOutline", "avOutlineAuto", "nameHover", "vertNameTop", "reports", "adminView", "menuFixed", "lyricsOn", "lyricsPush"];
+const SWITCHES = ["nameFit", "camera", "names", "showMe", "hideMuted", "autoHide", "avShadow", "clipAudio", "replayAuto", "vertical", "glitchVoice", "avOutline", "nameHover", "vertNameTop", "reports", "adminView", "fxTv", "richPresence", "sfx", "lyricsOn", "lyricsPush"];
 // Polices proposées (Google Fonts), chargées à la demande
-const FONTS = ["Syne", "Silkscreen", "Figtree", "Poppins", "Montserrat", "Outfit", "Space Grotesk", "Bebas Neue", "Orbitron", "Righteous", "Press Start 2P", "Permanent Marker", "Pacifico"];
+// Polices des pseudos : livrées avec Hush (assets/fonts), rien à télécharger
+const FONTS = ["Chomsky", "Alhambra", "Super Whales", "Super Mario 256", "Jersey 75", "Tropi Land", "Fat Kat", "Minecraft", "Kiwi Soda", "TypoSlab Irregular", "JoJo"];
 const fontSel = $("#fontSel");
 FONTS.forEach((f) => { const o = document.createElement("option"); o.value = o.textContent = f; o.style.fontFamily = `"${f}"`; fontSel.appendChild(o); });
 fontSel.onchange = () => { S.font = fontSel.value; apply(); };
 function loadFont(f) {
-  // Silkscreen (police pixel) est déjà chargée par la page
-  if (!f || f === "Silkscreen" || document.querySelector(`link[data-font="${f}"]`)) return;
+  // Police livrée avec Hush : déjà déclarée par assets/fonts/fonts.css, on attend juste qu'elle soit prête
+  if (!f || FONTS.includes(f)) { if (f && document.fonts) document.fonts.load(`20px "${f}"`).then(() => requestAnimationFrame(layout)).catch(() => {}); return; }
+  if (document.querySelector(`link[data-font="${f}"]`)) return;
   const l = document.createElement("link");
   l.rel = "stylesheet";
   l.dataset.font = f;
@@ -1243,6 +1646,14 @@ function loadFont(f) {
   l.onload = () => requestAnimationFrame(layout);
 }
 SWITCHES.forEach((k) => ($("#" + k).onclick = () => { S[k] = !S[k]; apply(); }));
+// En arrière-plan : réglages gardés par le programme principal (pas dans S : ils servent avant même l'interface)
+if (!MINI && window.studio.bg) {
+  const BG = { bgKeep: "keepRunning", bgAuto: "autostart", bgSpeed: "fullSpeed" };
+  const showBg = (c) => { for (const [id, k] of Object.entries(BG)) $("#" + id).setAttribute("aria-checked", !!c[k]); };
+  window.studio.background.get().then((c) => { showBg(c); $("#bgAutoRow").hidden = !c.canAutostart; });
+  window.studio.background.onChanged(showBg);
+  for (const [id, k] of Object.entries(BG)) $("#" + id).onclick = async () => showBg(await window.studio.background.set({ [k]: $("#" + id).getAttribute("aria-checked") !== "true" }));
+}
 
 // Couleurs d'origine des anneaux dessinés (vert comme la vidéo pour l'Aura et les Vagues, bleu pour le feu et l'énergie)
 // L'interface (boutons, onglets, interrupteurs) reste lisible avec n'importe quel accent :
@@ -1269,6 +1680,7 @@ function uiColors() {
   const white = (k) => base.map((v) => Math.round(v + (255 - v) * k)).join(",");
   const set = (k, v) => b.style.setProperty(k, v);
   b.classList.toggle("glass-dark", !light);
+  b.classList.toggle("da-home", S.uiDa !== "glass");
   set("--tint", base.join(","));
   set("--tint-l", white(light ? 0.55 : 0.14));
   set("--sh", hslRgb(h.h, Math.min(sat, 60), 25).join(","));
@@ -1305,8 +1717,19 @@ function drawBgPicks() {
       const a = state.me && state.me.avatar;
       dot.style.background = a ? `center/cover url("${a}")` : "#5865f2";
     } else if (v === "image") {
-      dot.style.background = S.bgImage && S.bgKind !== "video" ? `center/cover url("${S.bgImage}")` : "";
-      dot.classList.toggle("empty", !S.bgImage || S.bgKind === "video");
+      const own = S.bgImage && !isWeBg.of(S.bgImage) && S.bgKind !== "video";
+      dot.style.background = own ? `center/cover url("${S.bgImage}")` : "";
+      dot.classList.toggle("empty", !own);
+    } else if (v === "video") {
+      const own = S.bgImage && !isWeBg.of(S.bgImage) && S.bgKind === "video";
+      dot.classList.toggle("empty", !own);
+      dot.classList.toggle("vid", !!own);
+    } else if (v === "we") {
+      // L'aperçu du fond Wallpaper Engine appliqué ; sinon un « ? » blanc sur fond noir
+      const on = isWeBg() && S.bgWePreview;
+      dot.style.background = on ? `center/cover url("${S.bgWePreview}")` : "";
+      dot.classList.toggle("we-logo", false);
+      dot.classList.toggle("we-none", !on);
     }
   });
 }
@@ -1355,6 +1778,7 @@ function apply() {
   b.style.setProperty("--glow", S.glow / 100);
   b.style.setProperty("--radius", SHAPES[S.shape].r);
   b.style.setProperty("--clip", SHAPES[S.shape].c);
+  b.dataset.shape = S.shape;
   if (S.accent) b.style.setProperty("--accent", S.accent); else b.style.removeProperty("--accent");
   uiColors();
   drawBgPicks();
@@ -1362,8 +1786,10 @@ function apply() {
   $("#ringColor").value = S.ringColor || (RING_ORIGIN[S.ring] ? RING_ORIGIN[S.ring][0] : S.accent || SKINS[S.skin].a);
   $("#ringCoverHint").hidden = S.ringFrom !== "cover";
   $("#ringColor2Row").hidden = S.ringFrom !== "duo";
-  $("#ringColorLabel").textContent = S.ringFrom === "duo" ? "Couleur 1" : "Ma couleur";
+  $("#ringColorLabel").textContent = S.ringFrom === "duo" ? "Couleur 1" : "Unicolor";
   $("#ringColor2").value = S.ringColor2 || "#7c6cff";
+  $("#sfxVol").value = S.sfxVol ?? 0.7; $("#sfxVolOut").textContent = Math.round((S.sfxVol ?? 0.7) * 100) + " %";
+  $("#sfxVolRow").hidden = S.sfx === false;
   $("#voiceMin").value = S.voiceMin; $("#voiceMinOut").textContent = S.voiceMin ? Math.round(S.voiceMin * 100) + " %" : "aucune";
   // Flou du fond
   const blur = S.bgBlur;
@@ -1381,8 +1807,17 @@ function apply() {
   $("#vertNameRow").hidden = !S.vertical;
   b.classList.toggle("vname-top", !!S.vertNameTop);
   b.classList.toggle("av-outline", !!S.avOutline);
-  b.classList.toggle("av-outline-auto", !!S.avOutline && !!S.avOutlineAuto);
+  b.classList.toggle("av-outline-auto", !!S.avOutline && S.avOutlineColor === "auto");
+  b.classList.toggle("av-outline-custom", !!S.avOutline && S.avOutlineColor === "custom");
+  b.style.setProperty("--oc-custom", S.avOutlineCustom || "#ff4fa3");
+  $("#avOutlineCustom").value = S.avOutlineCustom || "#ff4fa3";
   $("#avOutlineAutoRow").hidden = !S.avOutline;
+  $("#avOutlineCustomRow").hidden = S.avOutlineColor !== "custom";
+  b.classList.toggle("fx-tv", !!S.fxTv);
+  b.classList.toggle("cam-tile", S.camView === "tile");
+  applyCursor();
+  $("#music").classList.toggle("bg-mosaic", S.playerBg === "mosaic");
+  if (S.avShadow) for (const t of tiles.values()) tileDrop(t);
   b.classList.toggle("glitch-snow", S.glitchStyle === "snow");
   // Mode économie : mêmes fonctions, rendu plus léger (voir ECO)
   ECO = S.perf === "eco" || (S.perf !== "max" && AUTO_ECO);
@@ -1399,11 +1834,14 @@ function apply() {
   $("#settingsWrap").hidden = !S.panel;
   if (!S.panel) $("#settingsWrap").classList.remove("docked");
   if (!SHAPES[S.shape]) S.shape = "round";
+  if (!FONTS.includes(S.font)) S.font = FONTS[0]; // ancienne police (ou préréglage partagé) : plus proposée
   loadFont(S.font);
   document.body.style.setProperty("--f-user", `"${S.font}"`);
   fontSel.value = S.font;
   b.classList.toggle("hide-me", !S.showMe);
-  $("#music").style.width = S.playerW ? S.playerW + "px" : "";
+  $("#music").style.width = (S.playerW || playerDefault()) + "px";
+  $("#music").classList.toggle("mp-mini", S.playerStyle === "vinyl");
+  syncPlayerSize();
   syncDock();
   if (!S.autoHide) document.body.classList.remove("hud-hidden");
   document.querySelectorAll("#tabs [data-tab]").forEach((x) => x.setAttribute("aria-selected", x.dataset.tab === S.tab));
@@ -1413,11 +1851,17 @@ function apply() {
   $("#zoomRange").value = S.zoom; $("#zoomOut").textContent = Math.round(S.zoom * 100) + " %";
   $("#setPin").setAttribute("aria-checked", pinned);
   b.classList.toggle("ring-solid", S.ring === "solid");
-  b.classList.toggle("ring-two", S.ringFrom === "avatar" || S.ringFrom === "duo"); // anneau plein en dégradé de deux couleurs
+  b.classList.toggle("ring-two", S.ringFrom === "avatar" || S.ringFrom === "duo");
+  b.classList.toggle("ring-ambi", S.ringFrom === "ambi");
+  b.style.setProperty("--name-shift", String(S.nameShift || 0));
+  $("#nameShift").value = S.nameShift || 0;
+  $("#nameShiftOut").textContent = (S.nameShift > 0 ? "+" : "") + (S.nameShift || 0) + " px";
+  drawFriendColors(); // anneau plein en dégradé de deux couleurs
   b.classList.toggle("ring-aura", S.ring === "aura");
   b.classList.toggle("ring-canvas", Rings.TYPES.includes(S.ring));
   $("#togglePanel").classList.toggle("on", S.panel);
   $("#bgPick").hidden = S.bg !== "image";
+  if (typeof syncWePick === "function") syncWePick();
   $("#bgColorRow").hidden = !["solid", "gradient", "duo"].includes(S.bg);
   $("#bgColor").value = S.bgColor || "#fcbbdd";
   $("#bgColorLabel").textContent = S.bg === "duo" ? "Couleur 1" : "Couleur du fond";
@@ -1425,8 +1869,30 @@ function apply() {
   $("#bgColor2").value = S.bgColor2 || "#9b7bff";
   // Zoom de l'image de fond (image fixe : rendu net, sans le lent zoom automatique qui la floutait)
   $("#bgZoomGroup").hidden = S.bg !== "image" || !S.bgImage;
+  $("#bgRes").hidden = S.bg !== "image" || isWeBg();
+  $("#homeVeil").value = S.homeBg ?? 1;
+  // Accueil : la barre va de « fond net » (droite) à « fond effacé » (gauche), en fondu ou en flou
+  const hv = 1 - (S.homeBg ?? 1), blurMode = S.homeVeilMode === "blur";
+  document.body.style.setProperty("--home-veil", String(blurMode ? 0 : hv));
+  document.body.style.setProperty("--home-blur", (blurMode ? Math.round(hv * 36) : 0) + "px");
+  // Les avatars du vocal en fond suivent la même barre, mais plus vite que le fond
+  // … plafonnés à 25 % : on les voit toujours bien (et on peut cliquer dessus)
+  const fast = Math.min(0.25, hv * 1.7);
+  document.body.style.setProperty("--st-blur", (blurMode ? (fast * 26).toFixed(1) : 0) + "px");
+  document.body.style.setProperty("--st-op", String(blurMode ? 1 : 1 - fast));
+  // La barre du haut suit, mais moins vite (courbe plus douce)
+  document.body.style.setProperty("--tb-veil-home", String(blurMode ? 0 : Math.pow(hv, 1.8) * 0.85));
+  document.body.classList.toggle("hv-blur-mode", blurMode);
+  document.body.classList.toggle("hfx-noblur", !(blurMode && hv > 0.01));
+  $("#homeVeilLabel").textContent = blurMode ? "Flou" : "Fondu";
+  // En vocal : fondu du fond (Paramètres › Fond)
+  const bf = S.bgFade || 0;
+  document.body.style.setProperty("--bg-fade", String(bf));
+  document.body.style.setProperty("--tb-veil", String(Math.pow(bf, 1.8) * 0.85));
+  $("#bgFade").value = bf; $("#bgFadeOut").textContent = bf ? Math.round(bf * 100) + " %" : "aucun";
   $("#bgZoom").value = S.bgZoom; $("#bgZoomOut").textContent = Math.round(S.bgZoom * 100) + " %";
   $("#bgMedia").style.setProperty("--bg-zoom", S.bgZoom);
+  layoutBg();
   $("#freeHint").hidden = S.layout !== "free";
   $("#bgPick").textContent = S.bgImage ? "Changer le fond (image, GIF, vidéo)" : "Choisir un fond (image, GIF, vidéo)";
   loadBgImg();
@@ -1440,6 +1906,13 @@ function apply() {
   skinsEl.querySelectorAll(".skin").forEach((x) => x.setAttribute("aria-pressed", x.dataset.v === S.skin));
   SEGS.forEach(([id, k]) =>
     $(id).querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", x.dataset.v === S[k])));
+  // Fond Wallpaper Engine : c'est son propre rond qui est allumé, pas « Image / GIF »
+  {
+    const img = S.bg === "image" && !!S.bgImage && !isWeBg();
+    $('#bgSeg [data-v="image"]').setAttribute("aria-pressed", img && S.bgKind !== "video");
+    $('#bgSeg [data-v="video"]').setAttribute("aria-pressed", img && S.bgKind === "video");
+    $("#bgWe").setAttribute("aria-pressed", isWeBg());
+  }
   $("#glow").value = S.glow; $("#glowOut").textContent = S.glow + " %";
   $("#volume").value = S.volume; $("#volumeOut").textContent = Math.round(S.volume * 100) + " %";
   $("#mpVol").value = S.volume;
@@ -1454,7 +1927,7 @@ function apply() {
   b.classList.toggle("name-top", S.namePos !== "bottom");
   b.classList.toggle("name-bottom", S.namePos === "bottom");
   b.style.setProperty("--nk", S.nameSize);
-  b.classList.toggle("font-pixel", S.font === "Silkscreen");
+  b.classList.toggle("font-pixel", S.font === "Minecraft");
   $("#nameSize").value = S.nameSize; $("#nameSizeOut").textContent = Math.round(S.nameSize * 100) + " %";
   colors = null;
   if (typeof ColorWheel !== "undefined") ColorWheel.sync();
@@ -1504,6 +1977,11 @@ function drawBg(t, energy) {
     const cs = getComputedStyle(document.body);
     colors = { a: cs.getPropertyValue("--accent").trim(), b: cs.getPropertyValue("--accent2").trim() };
   }
+  if (S.bg === "image" && (S.glitch || "off") === "off") {
+    const k = `${w}x${h}x${cv.width}`;
+    if (drawBg.still === k) return;
+    drawBg.still = k;
+  } else drawBg.still = null;
   ctx.clearRect(0, 0, w, h);
   if (S.bg === "duo") {
     // Double dégradé : les deux couleurs choisies, en biais, avec une lueur douce qui respire avec les voix
@@ -1651,8 +2129,10 @@ function hexA(col, a) {
 }
 
 /* ——— Disposition « Libre » ———
-   Chaque membre est posé où tu veux (glisser-déposer), sur un plan en 3D.
-   La caméra fonctionne comme en Cinéma 3D : elle glisse et zoome vers celui qui parle, le plan pivote un peu. */
+   Chaque membre est posé où tu veux (glisser-déposer), sur un grand plan en 3D (environ 2,5 écrans de large et 2 de haut).
+   La caméra recadre toute seule pour que tout le monde reste visible, et comme en Cinéma 3D elle glisse vers celui
+   qui parle. Pour placer quelqu'un plus loin que le bord, garde-le contre le bord : le plan s'agrandit. */
+const FREE_X = 1.25, FREE_Y = 1; // limites du plan (1 = la largeur ou la hauteur de la fenêtre)
 const freeCam = { x: 0, y: 0, z: 1 };
 let freeDrag = null;
 function freePosOf(id, i, n) {
@@ -1662,41 +2142,71 @@ function freePosOf(id, i, n) {
   const r = Math.floor(i / cols), inRow = r === rows - 1 ? n - r * cols : cols, c = i % cols;
   return { x: inRow <= 1 ? 0 : (c / (inRow - 1) - 0.5) * 0.66 * (inRow / cols), y: rows <= 1 ? 0.06 : (r / (rows - 1) - 0.5) * 0.4 + 0.08 };
 }
+// Le cadre qui montre tout le monde : centre et zoom (jamais plus grand que 100 %)
+function freeFit(pos, W, H) {
+  const tile = parseFloat(stage.style.getPropertyValue("--ctile")) || 120;
+  let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+  for (const p of pos.values()) { x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); y0 = Math.min(y0, p.y); y1 = Math.max(y1, p.y); }
+  if (x0 === Infinity) return { x: 0, y: 0, z: 1 };
+  // Marges : la tuile entière et son pseudo (au-dessus ou en dessous)
+  const z = Math.min(1, (W * 0.9) / ((x1 - x0) * W + tile * 1.15), (H * 0.84) / ((y1 - y0) * H + tile * 1.6));
+  // Tout tient sans dézoomer : on garde le plan centré comme avant ; sinon on centre sur le groupe
+  return z >= 1 && Math.max(Math.abs(x0), Math.abs(x1)) < 0.5 && Math.max(Math.abs(y0), Math.abs(y1)) < 0.47 ? { x: 0, y: 0, z: 1 } : { x: (x0 + x1) / 2, y: (y0 + y1) / 2, z };
+}
 function free(t) {
   const W = stage.clientWidth, H = stage.clientHeight;
   const list = [...tiles.values()].filter((x) => !(S.hideMuted && x.el.classList.contains("muted") && !x.el.classList.contains("me")));
-  const cam = S.camera && !reduced && !freeDrag;
-  // Cible : le membre verrouillé (Ctrl+clic) ou celui qui parle ; personne : tout le monde au centre
+  const cam = S.camera && !reduced;
   const n = list.length;
+  // Membre qu'on fait glisser : il suit la souris, dans le repère de la caméra du moment
+  if (freeDrag && freeDrag.sx != null) {
+    const p = {
+      x: Math.max(-FREE_X, Math.min(FREE_X, (freeDrag.sx - W / 2) / (W * freeCam.z) + freeCam.x + freeDrag.ox)),
+      y: Math.max(-FREE_Y, Math.min(FREE_Y, (freeDrag.sy - H / 2) / (H * freeCam.z) + freeCam.y + freeDrag.oy)),
+    };
+    S.freePos[freeDrag.tile.data.id] = p;
+  }
   const pos = new Map(list.map((x, i) => [x.data.id, freePosOf(x.data.id, i, n)]));
+  const fit = freeFit(pos, W, H);
+  // Cible : le membre verrouillé (Ctrl+clic) ou celui qui parle ; personne : tout le groupe
   const speaking = Date.now() - (lastSpoke.get(focusId) || 0) < 2500;
   const aimId = view.lock || (speaking ? focusId : null);
-  // La caméra se rapproche de celui qui parle sans perdre tout le groupe de vue (60 % du chemin)
-  const tp = cam && aimId && pos.get(aimId);
-  const aim = tp ? { x: tp.x * 0.6, y: tp.y * 0.6 } : { x: 0, y: 0 };
-  const zAim = cam && aimId ? 1.15 : 1;
-  const k = reduced ? 1 : 0.04 * S.speed;
-  if (!freeDrag) {
-    freeCam.x += (aim.x - freeCam.x) * k;
-    freeCam.y += (aim.y - freeCam.y) * k;
-    freeCam.z += (zAim - freeCam.z) * k;
+  // La caméra se rapproche de celui qui parle sans perdre le groupe de vue (60 % du chemin)
+  const tp = cam && !freeDrag && aimId && pos.get(aimId);
+  // Vers celui qui parle, mais sans jamais sortir quelqu'un de l'écran : on prend l'approche la plus franche
+  // (jusqu'à 60 % du chemin et un zoom de 115 %) qui garde encore tout le monde dans le cadre
+  let aim = { x: fit.x, y: fit.y }, zAim = fit.z;
+  if (tp) {
+    const tile = parseFloat(stage.style.getPropertyValue("--ctile")) || 120, all = [...pos.values()];
+    const inside = (cx, cy, z) => all.every((p) => Math.abs((p.x - cx) * W * z) + tile * z * 0.58 <= W * 0.48 && Math.abs((p.y - cy) * H * z) + tile * z * 0.8 <= H * 0.46);
+    search: for (const pull of [0.6, 0.45, 0.3, 0.15, 0]) for (const z of [1.15, 1.08, 1, fit.z]) {
+      if (z < fit.z) continue;
+      const cx = fit.x + (tp.x - fit.x) * pull, cy = fit.y + (tp.y - fit.y) * pull;
+      if (pull === 0 || inside(cx, cy, z)) { aim = { x: cx, y: cy }; zAim = pull === 0 ? fit.z : z; break search; }
+    }
   }
+  // Pendant un glisser, la caméra recadre plus doucement (le plan s'agrandit quand on reste contre le bord)
+  const k = reduced ? 1 : (freeDrag ? 0.025 : 0.04 * S.speed);
+  freeCam.x += (aim.x - freeCam.x) * k;
+  freeCam.y += (aim.y - freeCam.y) * k;
+  freeCam.z += (zAim - freeCam.z) * k;
   const sp = reduced ? 0 : S.speed;
-  // Le plan pivote vers celui qu'on regarde, comme une caméra qui se tourne, plus une respiration lente
-  const yaw = cam ? -freeCam.x * 28 + 4 * Math.sin(t * 0.0003 * sp) : 0;
-  const pitch = cam ? freeCam.y * 18 + 3 * Math.sin(t * 0.00023 * sp) : 0;
+  // Le plan pivote vers celui qu'on regarde, comme une caméra qui se tourne, plus une respiration lente (pas pendant un glisser)
+  const tilt = cam && !freeDrag;
+  const yaw = tilt ? -(freeCam.x - fit.x) * 28 + 4 * Math.sin(t * 0.0003 * sp) : 0;
+  const pitch = tilt ? (freeCam.y - fit.y) * 18 + 3 * Math.sin(t * 0.00023 * sp) : 0;
   for (const x of list) {
     const p = pos.get(x.data.id);
     const px = (p.x - freeCam.x) * W * freeCam.z;
     const py = (p.y - freeCam.y) * H * freeCam.z;
-    const bob = 5 * Math.sin(t * 0.001 * sp + x.seed);
+    const bob = x === (freeDrag && freeDrag.tile) ? 0 : 5 * Math.sin(t * 0.001 * sp + x.seed);
     x.el.style.transform = `rotateX(${pitch.toFixed(2)}deg) rotateY(${yaw.toFixed(2)}deg) translate3d(${px.toFixed(1)}px, ${(py + bob).toFixed(1)}px, 0) scale(${freeCam.z.toFixed(3)})`;
     x.el.style.zIndex = x === (freeDrag && freeDrag.tile) ? "50" : "";
   }
   // Comme ailleurs : aucun avatar coupé par le bord (il s'efface, et réapparaît en entier)
   if (!freeDrag) hideClipped(list);
 }
-// Glisser un membre pour le placer
+// Glisser un membre pour le placer : on retient où on l'a attrapé, la position suit ensuite la souris
 stage.addEventListener("pointerdown", (e) => {
   if (L !== "free" || e.button !== 0 || e.ctrlKey || e.metaKey) return;
   const el = e.target.closest(".tile");
@@ -1705,18 +2215,18 @@ stage.addEventListener("pointerdown", (e) => {
   e.preventDefault(); e.stopPropagation();
   const list = [...tiles.values()];
   const p = { ...freePosOf(tile.data.id, list.indexOf(tile), list.length) };
-  freeDrag = { tile, x: e.clientX, y: e.clientY, p };
+  const W = stage.clientWidth, H = stage.clientHeight, r = stage.getBoundingClientRect();
+  const sx = e.clientX - r.left, sy = e.clientY - r.top;
+  freeDrag = { tile, sx: null, sy: null, ox: p.x - ((sx - W / 2) / (W * freeCam.z) + freeCam.x), oy: p.y - ((sy - H / 2) / (H * freeCam.z) + freeCam.y) };
   el.setPointerCapture(e.pointerId);
   el.classList.add("dragging");
 });
 stage.addEventListener("pointermove", (e) => {
   if (!freeDrag) return;
-  const W = stage.clientWidth, H = stage.clientHeight;
-  const p = {
-    x: Math.max(-0.48, Math.min(0.48, freeDrag.p.x + (e.clientX - freeDrag.x) / (W * freeCam.z))),
-    y: Math.max(-0.45, Math.min(0.45, freeDrag.p.y + (e.clientY - freeDrag.y) / (H * freeCam.z))),
-  };
-  S.freePos[freeDrag.tile.data.id] = p;
+  const r = stage.getBoundingClientRect();
+  // Contre le bord (ou au-delà) : on reste au bord, et la caméra dézoome peu à peu pour aller plus loin
+  freeDrag.sx = Math.max(0, Math.min(r.width, e.clientX - r.left));
+  freeDrag.sy = Math.max(0, Math.min(r.height, e.clientY - r.top));
 });
 const endFreeDrag = () => {
   if (!freeDrag) return;
@@ -1733,7 +2243,7 @@ $("#freeReset").onclick = () => { S.freePos = {}; save(); };
    la parole, gros plan s'il parle longtemps ou fort, plan à deux quand deux personnes se répondent.
    Les zooms suivent le débit (volume moyen récent de celui qu'on filme) : la caméra pousse doucement vers
    quelqu'un qui s'emballe et recule quand ça se calme. Mouvements amortis, travelling et orbite lents. */
-const film = { x: 0, z: 1, vx: 0, vz: 0, yaw: 0, pitch: 8, energy: 0, shot: "wide", since: 0, lastFocus: null };
+const film = { x: 0, z: 1, vx: 0, vz: 0, yaw: 0, pitch: 8, energy: 0, shot: "wide", since: 0, lastFocus: null, vyaw: 0, vpitch: 0, side: 1, dip: 0, plungeFor: null };
 function filmFrame(t) {
   const c = parseFloat(stage.style.getPropertyValue("--ctile")) || 200;
   const items = [...tiles.values()].filter((x) => !(S.hideMuted && x.el.classList.contains("muted") && !x.el.classList.contains("me")));
@@ -1770,12 +2280,21 @@ function filmFrame(t) {
     aim = lockI >= 0 ? lockI : Math.max(0, fi);
     zAim = shot === "close" ? 1.7 + film.energy * 0.4 : 1.15 + film.energy * 0.3;
   }
+  // Plongée : cadrage serré décalé, la personne d'un côté de l'image, la caméra de l'autre
+  const plunge = L === "plunge" && cam;
+  if (plunge && shot !== "wide") {
+    const who = lockI >= 0 ? lockI : shot === "two" ? Math.max(...talking) : Math.max(0, fi);
+    // La caméra tourne lentement et sans arrêt autour de celui qui parle : elle glisse d'un côté à l'autre
+    film.orb = (t * 0.00032 * (reduced ? 0 : S.speed));
+    aim = who - Math.sin(film.orb) * 0.16;
+    zAim = 1.4 + film.energy * 0.2;
+  }
   // Jamais plus gros que l'écran, jamais minuscule
   zAim = Math.max(0.22, Math.min(zAim, (other * 0.72) / c));
   // Ressorts amortis : le cadrage glisse (plus vite pour suivre quelqu'un, très lentement en plan large)
   if (viewFree() && view.x !== null) { film.x = view.x; film.vx = 0; }
   else {
-    const kx = (shot === "wide" ? 0.006 : shot === "two" ? 0.01 : 0.016) * S.speed;
+    const kx = (shot === "wide" ? 0.006 : plunge ? 0.007 : shot === "two" ? 0.01 : 0.016) * S.speed; // Plongée : glisse plus douce d'une personne à l'autre
     film.vx += (aim - film.x) * kx; film.vx *= 1 - 2 * Math.sqrt(kx); film.x += film.vx;
   }
   const kz = 0.006 * S.speed;
@@ -1785,9 +2304,20 @@ function filmFrame(t) {
   const drift = cam ? Math.sin(t * 0.00011 * sp) * 0.22 : 0;
   const yawAim = cam ? (aim - film.x) * -7 + Math.sin(t * 0.00016 * sp) * 8 + (shot === "close" ? -5 : 0) : 0;
   const pitchAim = cam ? (shot === "wide" ? 11 : shot === "close" ? 3 : 7) + Math.sin(t * 0.0002 * sp) * 2 : 0;
-  film.yaw += (yawAim - film.yaw) * 0.03;
-  film.pitch += (pitchAim - film.pitch) * 0.03;
-  const roll = cam && shot === "close" ? Math.sin(t * 0.0003 * sp) * 1.2 : 0;
+  if (plunge) {
+    // Plongée douce : la caméra est un peu au-dessus et fait le tour de la personne, lentement et en continu
+    // (angles faibles, ressorts très amortis : rien ne saute quand quelqu'un d'autre prend la parole)
+    const ph = film.orb || t * 0.00032 * sp;
+    const yA = shot === "wide" ? Math.sin(t * 0.00012 * sp) * 14 : Math.sin(ph) * 24;
+    const pA = shot === "wide" ? 13 : 15 + Math.cos(ph * 0.8) * 6;
+    const k = 0.004 * sp;
+    film.vyaw += (yA - film.yaw) * k; film.vyaw *= 1 - 2 * Math.sqrt(k); film.yaw += film.vyaw;
+    film.vpitch += (pA - film.pitch) * k; film.vpitch *= 1 - 2 * Math.sqrt(k); film.pitch += film.vpitch;
+  } else {
+    film.yaw += (yawAim - film.yaw) * 0.03;
+    film.pitch += (pitchAim - film.pitch) * 0.03;
+  }
+  const roll = plunge ? -film.yaw * 0.05 : cam && shot === "close" ? Math.sin(t * 0.0003 * sp) * 1.2 : 0;
   view.slotPx = gap * film.z;
   items.forEach((it, i) => {
     const d = i - film.x - drift;
@@ -2034,7 +2564,7 @@ function updateLoupes() {
    (Ctrl+clic à nouveau, ou sur le fond, pour libérer). Sans action pendant 2,5 s, la caméra repart toute seule. */
 const FREE_MS = 2500;
 const view = { dragging: false, px: 0, py: 0, until: 0, x: null, y: 0, zoom: 1, lock: null, slotPx: 200 };
-const camLayout = () => L === "strip" || L === "cinema" || L === "film";
+const camLayout = () => L === "strip" || L === "cinema" || L === "film" || L === "plunge";
 const viewFree = () => view.dragging || performance.now() < view.until;
 const mainEl = document.querySelector(".main");
 
@@ -2047,7 +2577,11 @@ function showToast(msg) {
 }
 
 mainEl.addEventListener("pointerdown", (e) => {
-  if ((!camLayout() && L !== "free") || e.button !== 0 || e.target.closest(".dock, .mp, .mp-grab, .screen, .chat")) return;
+  if ((!camLayout() && L !== "free") || e.button !== 0) return;
+  // Seulement en saisissant la scène elle-même (ou le fond vide) : jamais un bouton, une barre ou un panneau posé
+  // par-dessus. Liste « autorisée » plutôt qu'« interdite » : un nouveau réglage ne peut plus faire bouger le fond.
+  if (!(e.target === mainEl || e.target.closest("#stage"))) return;
+  if (e.target.closest("button, input, select, textarea, label, a, [role=slider], .glass")) return;
   const tileEl = e.target.closest(".tile");
   if (e.ctrlKey || e.metaKey) {
     const t = tileEl && [...tiles.values()].find((x) => x.el === tileEl);
@@ -2064,7 +2598,7 @@ mainEl.addEventListener("pointerdown", (e) => {
   e.preventDefault();
   view.dragging = true;
   view.px = e.clientX; view.py = e.clientY;
-  view.x = L === "strip" ? stripX : L === "film" ? film.x : camX;
+  view.x = L === "strip" ? stripX : L === "film" || L === "plunge" ? film.x : camX;
   mainEl.classList.add("grabbing");
 });
 addEventListener("pointermove", (e) => {
@@ -2087,8 +2621,18 @@ function setZoom(z, quiet) {
   $("#zoomRange").value = S.zoom; $("#zoomOut").textContent = Math.round(S.zoom * 100) + " %";
   if (!quiet) showToast(`Zoom ${Math.round(S.zoom * 100)} % · Ctrl+0 pour revenir à 100 %`);
 }
+// La molette ne zoome que sur la scène : dans le tchat, l'accueil, un panneau ou une liste, elle fait défiler
+function wheelScrolls(e) {
+  if (!$("#home").hidden) return true;
+  if (e.target.closest(".screen, .mp, .mp-grab, .chat, .home, .settings, .glass, .umenu, .share-pick, [role=dialog], input, textarea, select")) return true;
+  for (let el = e.target; el && el !== mainEl; el = el.parentElement) {
+    const oy = getComputedStyle(el).overflowY;
+    if ((oy === "auto" || oy === "scroll") && el.scrollHeight > el.clientHeight + 1) return true;
+  }
+  return false;
+}
 mainEl.addEventListener("wheel", (e) => {
-  if (e.target.closest(".screen, .mp, .mp-grab") || L === "lyrics") return;
+  if (wheelScrolls(e) || L === "lyrics") return;
   e.preventDefault();
   setZoom(S.zoom * (1 - e.deltaY * 0.0012));
 }, { passive: false });
@@ -2156,12 +2700,13 @@ function frame(t) {
   if (L === "stream") {
     const ft = featKey && tiles.get(featKey.split("|")[0]);
     $("#feature").classList.toggle("speaking", !!(ft && ft.el.classList.contains("speaking")));
+    for (const c of $("#featureGrid").children) { const ct = tiles.get(c.dataset.id); c.classList.toggle("speaking", !!(ct && ct.el.classList.contains("speaking"))); if (ct) c.style.setProperty("--lvl", ct.lvl.toFixed(3)); }
     if (ft) $("#feature").style.setProperty("--lvl", ft.lvl.toFixed(3));
   }
   if (L === "cinema") cinema(t);
   if (L === "strip") strip(t);
   if (L === "free") free(t);
-  if (L === "film") filmFrame(t);
+  if (L === "film" || L === "plunge") filmFrame(t);
   updateLoupes();
   // 2,5 s sans toucher : le décalage revient en place et la caméra reprend celui qui parle. Le zoom, lui, reste.
   if (!viewFree()) { view.x = null; view.y *= 0.88; }
@@ -2387,33 +2932,81 @@ function setupMini() {
   });
   drag($("#app"), "move");
   drag($("#miniGrip"), "size");
+  // Marge transparente autour de l'overlay (pour les lueurs) : la page la laisse vide
+  const pad = Number(new URLSearchParams(location.search).get("pad")) || 0;
+  document.documentElement.style.setProperty("--mpad", pad + "px");
+  // Mode « Déplacer » : glisser pour la place, molette pour la taille, Échap / clic droit / Terminé pour finir
+  const editing = () => document.body.classList.contains("mini-editing");
+  window.studio.win.onMiniEdit((on) => { document.body.classList.toggle("mini-editing", on); $("#miniEdit").hidden = !on; });
+  $("#miniEditDone").addEventListener("pointerdown", (e) => e.stopPropagation());
+  $("#miniEditDone").onclick = () => window.studio.win.overlayDone();
+  addEventListener("keydown", (e) => { if (e.key === "Escape" && editing()) window.studio.win.overlayDone(); });
+  addEventListener("contextmenu", (e) => { if (editing()) { e.preventDefault(); window.studio.win.overlayDone(); } });
+  addEventListener("wheel", (e) => { if (editing()) { e.preventDefault(); window.studio.win.overlayResize(e.deltaY < 0 ? 1.06 : 1 / 1.06); } }, { passive: false });
   $("#miniHome").onclick = () => window.studio.win.focusMain();
   $("#miniClose").onclick = () => window.studio.win.close();
 }
 const openMini = async () => {
   const open = await window.studio.win.mini();
+  syncOvBtn(open);
   $("#miniBtn").classList.toggle("on", open);
   $("#setMini").textContent = open ? "Fermer" : "Ouvrir";
 };
 $("#miniBtn").onclick = openMini;
 $("#showHidden").onclick = () => { S.hiddenUsers = []; save(); syncTiles(); };
 $("#setMini").onclick = openMini;
-window.studio.win.onMini((open) => { $("#miniBtn").classList.toggle("on", open); $("#setMini").textContent = open ? "Fermer" : "Ouvrir"; });
+const syncOvBtn = (open) => { $("#homeOverlay").setAttribute("aria-checked", String(!!open)); $("#homeOverlay").querySelector("span").textContent = open ? "Overlay activé" : "Overlay désactivé"; };
+window.studio.win.onMini((open) => { $("#miniBtn").classList.toggle("on", open); $("#setMini").textContent = open ? "Fermer" : "Ouvrir"; syncOvBtn(open); });
+$("#homeOverlay").onclick = async () => { await openMini(); syncOvBtn($("#miniBtn").classList.contains("on")); };
+$("#homeDiscord").onclick = () => { Sfx.play("toDiscord"); window.studio.win.goDiscord(); };
+// Bouton « Hush » accroché à Discord (Windows) : on/off dans Vidéo et fenêtre
+if (!MINI) window.studio.win.discordBtn().then((c) => {
+  if (!c || !c.supported) return;
+  $("#tabDcBtn").hidden = false;
+  $("#discordBtn").setAttribute("aria-checked", String(c.on));
+  $("#dcStyleBox").hidden = !c.on;
+  $("#discordBtn").onclick = async () => { const on = await window.studio.win.discordBtn($("#discordBtn").getAttribute("aria-checked") !== "true"); $("#discordBtn").setAttribute("aria-checked", String(on)); $("#dcStyleBox").hidden = !on; };
+  // Forme et couleurs du bouton : l'aperçu change tout de suite, le vrai bouton sur Discord aussi
+  const DC_STYLE0 = { shape: "pill", c1: "#ff4fa3", c2: "#a35cff" };
+  let st = { ...DC_STYLE0, ...(c.style || {}) };
+  const draw = () => {
+    $("#dcPrev").className = "dc-prev " + st.shape;
+    $("#dcPrev").style.setProperty("--c1", st.c1); $("#dcPrev").style.setProperty("--c2", st.c2);
+    $("#dcC1").value = st.c1; $("#dcC2").value = st.c2;
+    document.querySelectorAll("#dcShape button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.v === st.shape)));
+  };
+  let saveT = null;
+  const save = (now) => { draw(); clearTimeout(saveT); saveT = setTimeout(() => window.studio.win.discordBtnStyle(st), now ? 0 : 150); };
+  document.querySelectorAll("#dcShape button").forEach((b) => (b.onclick = () => { st.shape = b.dataset.v; save(true); }));
+  $("#dcC1").oninput = (e) => { st.c1 = e.target.value; save(); };
+  $("#dcC2").oninput = (e) => { st.c2 = e.target.value; save(); };
+  $("#dcReset").onclick = () => { st = { ...DC_STYLE0, shape: st.shape }; save(true); };
+  draw();
+}).catch(() => {});
+syncOvBtn(false);
 
 /* ——— Linux (overlay layer-shell) : déplacer l'overlay à la souris, glisser pour la place, molette pour la taille.
    Le bouton n'apparaît que dans ce mode : rien ne change sous Windows et Mac. ——— */
 if (!MINI) {
   const setEdit = (on) => {
-    $("#ovEdit").textContent = on ? "Terminé" : "Déplacer";
+    $("#ovEdit").querySelector("b").textContent = on ? "Terminé : clique pour fixer l'overlay" : "Déplacement libre";
     $("#ovEdit").classList.toggle("on", on);
     $("#ovEditHint").hidden = !on;
   };
+  // « Déplacement libre » toujours visible : si l'overlay est fermé, le bouton l'ouvre d'abord
   const showEdit = async (open) => {
     const can = open && (await window.studio.win.overlayCanEdit());
-    $("#ovEditRow").hidden = !can;
+    $("#ovEditRow").hidden = false;
     if (!can) setEdit(false);
   };
-  $("#ovEdit").onclick = async () => setEdit(await window.studio.win.overlayEdit(!$("#ovEdit").classList.contains("on")));
+  $("#ovEdit").onclick = async () => {
+    const on = !$("#ovEdit").classList.contains("on");
+    if (on && !(await window.studio.win.overlayCanEdit())) {
+      await openMini();
+      for (let i = 0; i < 20 && !(await window.studio.win.overlayCanEdit()); i++) await new Promise((r) => setTimeout(r, 150));
+    }
+    setEdit(await window.studio.win.overlayEdit(on));
+  };
   window.studio.win.onMini(showEdit);
   new MutationObserver(() => showEdit($("#miniBtn").classList.contains("on"))).observe($("#miniBtn"), { attributes: true, attributeFilter: ["class"] });
   window.studio.win.onOverlayEdit(setEdit);
@@ -2577,8 +3170,8 @@ $("#deleteData").onclick = async (e) => {
 };
 if (!MINI) {
   Lens.pill(document.querySelector(".hs-tabs"), "aria-pressed");
-  document.querySelectorAll("#homeTabs button").forEach((b) => Lens.apply(b));
-  Lens.apply($("#homeSide"));
+  // (les onglets du bas sont maintenant du texte, sans rond de verre)
+  // (les salons de l'accueil ne sont plus dans un rond de verre)
 }
 $("#gfonts").media = "all"; // polices chargées sans bloquer le premier affichage
 S.panel = false; // les paramètres s'ouvrent avec l'engrenage
@@ -2594,3 +3187,212 @@ else window.studio.voice.start();
 renderChrome();
 document.fonts && document.fonts.ready.then(layout);
 requestAnimationFrame(frame);
+
+/* ——— Texte noir sur fond clair, blanc sur fond sombre ———
+   Toutes les 1,2 s, Hush regarde le fond en tout petit (48 × 27 points) : l'image ou la vidéo, le canvas, puis le
+   fondu de l'accueil par-dessus. Pour chaque zone qui porte du texte, il calcule la clarté moyenne et met
+   body.ink-<zone> quand elle est claire (avec une marge, pour que ça ne clignote pas sur une vidéo). */
+const inkCv = document.createElement("canvas");
+inkCv.width = 48; inkCv.height = 27;
+const inkCtx = inkCv.getContext("2d", { willReadFrequently: true });
+const INK_ZONES = { left: [0, 0.2, 0.36, 0.8], center: [0.3, 0.38, 0.7, 0.62], bottom: [0.2, 0.62, 0.8, 1], top: [0, 0, 1, 0.09] };
+const inkOn = {};
+function inkCover(m, mw, mh) {
+  // Comme object-fit: cover, avec le zoom du fond
+  const W = 48, H = 27, z = S.bgZoom || 1;
+  const k = Math.max(W / mw, H / mh) * z;
+  inkCtx.drawImage(m, (W - mw * k) / 2, (H - mh * k) / 2, mw * k, mh * k);
+}
+function sampleInk() {
+  if (MINI || document.hidden) return;
+  const W = 48, H = 27;
+  let d;
+  try {
+    const cs = getComputedStyle(document.body);
+    const bgc = cs.getPropertyValue("--bg").trim() || "#000";
+    inkCtx.globalAlpha = 1;
+    inkCtx.fillStyle = bgc;
+    inkCtx.fillRect(0, 0, W, H);
+    const m = S.bg === "image" && $("#bgMedia:not([hidden]) :is(img,video)");
+    if (m && m.tagName === "VIDEO" && m.readyState >= 2) inkCover(m, m.videoWidth, m.videoHeight);
+    else if (m && m.tagName === "IMG" && m.complete && m.naturalWidth) inkCover(m, m.naturalWidth, m.naturalHeight);
+    inkCtx.drawImage(cv, 0, 0, W, H);
+    // Fondus par-dessus : celui de l'accueil, et le fondu du fond
+    const home = document.body.classList.contains("home-on");
+    const a = 1 - (1 - (home ? +cs.getPropertyValue("--home-veil") || 0 : 0)) * (1 - (+cs.getPropertyValue("--bg-fade") || 0));
+    if (a > 0) { inkCtx.globalAlpha = a; inkCtx.fillStyle = bgc; inkCtx.fillRect(0, 0, W, H); inkCtx.globalAlpha = 1; }
+    d = inkCtx.getImageData(0, 0, W, H).data;
+  } catch { return; } // image d'un autre site sans autorisation : on garde le texte comme il est
+  for (const [zone, [x0, y0, x1, y1]] of Object.entries(INK_ZONES)) {
+    let sum = 0, n = 0;
+    for (let y = Math.floor(y0 * H); y < Math.ceil(y1 * H); y++)
+      for (let x = Math.floor(x0 * W); x < Math.ceil(x1 * W); x++) {
+        const i = (y * W + x) * 4;
+        sum += 0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2]; n++;
+      }
+    const lum = n ? sum / n : 0;
+    const on = inkOn[zone] ? lum > 140 : lum > 168;
+    if (on !== !!inkOn[zone]) { inkOn[zone] = on; document.body.classList.toggle("ink-" + zone, on); }
+  }
+}
+setInterval(sampleInk, 1200);
+setTimeout(sampleInk, 400);
+
+/* ——— Curseur personnalisé (Paramètres › Curseur) ———
+   « Windows », « Flèche Hush » (couleur et taille au choix), et les curseurs enregistrés de chacun (image ou GIF animé),
+   qu'on nomme, renomme et supprime. Seulement dans Hush. */
+function cursorUrl(c, sz) {
+  const k = "#1a1026";
+  const svg = `<path d="M5 3.5 26 13.6l-9 2.4-4.1 8.6z" fill="${c}" stroke="${k}" stroke-width="1.8" stroke-linejoin="round"/>`;
+  return [`data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${sz}" height="${sz}" viewBox="0 0 32 32">${svg}</svg>`)}`, Math.round((5 * sz) / 32), Math.round((3 * sz) / 32)];
+}
+// Anciens réglages : l'image unique devient un curseur enregistré, les formes retirées repassent sur la flèche
+function cursorMigrate() {
+  if (!Array.isArray(S.myCursors)) S.myCursors = [];
+  if (S.cursorImg) {
+    const id = "c" + Date.now().toString(36);
+    S.myCursors.push({ id, name: "Mon image", img: S.cursorImg });
+    if (S.cursor === "custom") S.cursor = "c:" + id;
+    S.cursorImg = null;
+  }
+  const ok = S.cursor === "system" || S.cursor === "arrow" || (/^c:/.test(S.cursor || "") && S.myCursors.some((c) => "c:" + c.id === S.cursor));
+  if (!ok) S.cursor = S.cursor === "system" ? "system" : "arrow";
+}
+function myCursor() { return /^c:/.test(S.cursor || "") ? S.myCursors.find((c) => "c:" + c.id === S.cursor) : null; }
+// Image fixe : redimensionnée à la taille choisie (gardée en cache). Un GIF garde son animation : voir fakeCursor.
+function staticCursor(img, sz) {
+  const key = sz + "|" + img.length + "|" + img.slice(-40);
+  if (staticCursor.key === key) return staticCursor.url;
+  staticCursor.key = key; staticCursor.url = null;
+  const i = new Image();
+  i.onload = () => {
+    const k = sz / Math.max(i.width, i.height), c = document.createElement("canvas");
+    c.width = Math.max(1, Math.round(i.width * k)); c.height = Math.max(1, Math.round(i.height * k));
+    c.getContext("2d").drawImage(i, 0, 0, c.width, c.height);
+    staticCursor.url = c.toDataURL("image/png");
+    applyCursor();
+  };
+  i.src = img;
+  return null;
+}
+// Un GIF animé ne bouge pas en curseur Windows : on cache la souris et une image animée la suit
+function fakeCursor(img, sz) {
+  const fakeCur = fakeCursor;
+  if (!fakeCur.el) {
+    fakeCur.el = document.createElement("img");
+    fakeCur.el.id = "fakeCursor"; fakeCur.el.alt = "";
+    document.body.appendChild(fakeCur.el);
+    addEventListener("pointermove", (e) => { fakeCur.el.style.translate = `${e.clientX}px ${e.clientY}px`; fakeCur.el.style.opacity = "1"; }, { capture: true, passive: true });
+    document.documentElement.addEventListener("mouseleave", () => { if (fakeCur.el) fakeCur.el.style.opacity = "0"; });
+  }
+  if (fakeCur.el.getAttribute("src") !== img) fakeCur.el.src = img;
+  fakeCur.el.style.width = sz + "px"; fakeCur.el.style.height = sz + "px";
+}
+function applyCursor() {
+  if (MINI) return;
+  cursorMigrate();
+  const sz = S.cursorSize || 24, col = S.cursorColor || "#ffffff", mine = myCursor();
+  const gif = !!(mine && /^data:image\/gif/.test(mine.img));
+  let cur = null;
+  if (mine && !gif) { const u = staticCursor(mine.img, sz); if (u) cur = [u, 0, 0]; }
+  else if (S.cursor === "arrow") cur = cursorUrl(col, sz);
+  document.body.classList.toggle("cur-on", !!cur);
+  document.body.classList.toggle("cur-fake", gif);
+  if (cur) document.body.style.setProperty("--cur", `url("${cur[0]}") ${cur[1]} ${cur[2]}`);
+  if (gif) fakeCursor(mine.img, sz); else if (fakeCursor.el) fakeCursor.el.removeAttribute("src");
+  renderCursors();
+  $("#cursorColor").value = col;
+  $("#cursorColorRow").hidden = S.cursor !== "arrow";
+  $("#cursorSize").value = sz; $("#cursorSizeOut").textContent = sz + " px";
+  const ed = $("#cursorEdit");
+  ed.hidden = !mine;
+  if (mine && document.activeElement !== $("#cursorName")) $("#cursorName").value = mine.name;
+}
+// La grille : Windows, Flèche Hush, tes curseurs, puis toujours « + »
+function renderCursors() {
+  const grid = $("#cursorSeg"), add = $("#cursorAdd");
+  grid.querySelectorAll("button.cur-mine").forEach((b) => b.remove());
+  for (const c of S.myCursors) {
+    const b = document.createElement("button");
+    b.className = "cur-mine"; b.dataset.v = "c:" + c.id; b.title = c.name;
+    const i = document.createElement("i"); i.className = "cur-prev"; i.style.backgroundImage = `url("${c.img}")`;
+    const sm = document.createElement("small"); sm.textContent = c.name;
+    b.append(i, sm);
+    grid.insertBefore(b, add);
+  }
+  grid.querySelectorAll("button").forEach((b) => {
+    const v = b.dataset.v;
+    b.setAttribute("aria-pressed", String(v === S.cursor));
+    if (v === "arrow") b.querySelector(".cur-prev").style.backgroundImage = `url("${cursorUrl(S.cursorColor || "#ffffff", 40)[0]}")`;
+    if (v === "add") b.onclick = () => $("#cursorFile").click();
+    else b.onclick = () => { S.cursor = v; apply(); };
+  });
+}
+if (!MINI) {
+  $("#cursorColor").oninput = (e) => { S.cursorColor = e.target.value; S.cursor = "arrow"; apply(); };
+  $("#cursorSize").oninput = (e) => { S.cursorSize = +e.target.value; apply(); };
+  $("#cursorName").oninput = (e) => { const c = myCursor(); if (!c) return; c.name = e.target.value.slice(0, 24) || "Curseur"; renderCursors(); save(); };
+  $("#cursorName").onkeydown = (e) => { if (e.key === "Enter") e.target.blur(); };
+  $("#cursorDel").onclick = () => {
+    const c = myCursor(); if (!c) return;
+    S.myCursors = S.myCursors.filter((x) => x !== c); S.cursor = "arrow";
+    showToast(`Curseur « ${c.name} » supprimé`); apply();
+  };
+  // Nouveau curseur : PNG/WebP/SVG ramené à 128 px (fond transparent gardé), GIF gardé tel quel pour rester animé
+  const addCursor = (img, name) => {
+    const id = "c" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+    const before = S.myCursors.slice();
+    S.myCursors.push({ id, name, img });
+    try { localStorage.setItem("vocal-studio", JSON.stringify(S)); }
+    catch { S.myCursors = before; return showToast("Plus de place pour ce curseur : supprime-en un ou prends une image plus légère."); }
+    S.cursor = "c:" + id; apply();
+    showToast(`Curseur « ${name} » enregistré : clique dessus pour le renommer`);
+    setTimeout(() => { $("#cursorName").focus(); $("#cursorName").select(); }, 50);
+  };
+  $("#cursorFile").onchange = (e) => {
+    const f = e.target.files[0];
+    e.target.value = "";
+    if (!f) return;
+    const name = (f.name.replace(/\.[^.]+$/, "").replace(/[_-]+/g, " ").trim() || "Curseur").slice(0, 24);
+    if (f.type === "image/gif") {
+      if (f.size > 1024 * 1024) return showToast("Ce GIF est trop lourd (1 Mo maximum).");
+      const r = new FileReader();
+      r.onload = () => addCursor(r.result, name);
+      r.onerror = () => showToast("Ce GIF ne peut pas servir de curseur.");
+      return r.readAsDataURL(f);
+    }
+    const u = URL.createObjectURL(f), i = new Image();
+    i.onload = () => {
+      const k = Math.min(1, 128 / Math.max(i.width, i.height)), c = document.createElement("canvas");
+      c.width = Math.max(1, Math.round(i.width * k)); c.height = Math.max(1, Math.round(i.height * k));
+      c.getContext("2d").drawImage(i, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(u);
+      addCursor(c.toDataURL("image/png"), name);
+    };
+    i.onerror = () => { URL.revokeObjectURL(u); showToast("Cette image ne peut pas servir de curseur."); };
+    i.src = u;
+  };
+}
+
+/* ——— Rich Presence : Hush sur ton profil Discord ———
+   Le programme principal parle à Discord ; ici on lui dit juste où tu es (au plus une fois toutes les 4 s). */
+let presenceKey = "", presenceT = null, presenceSince = Date.now();
+function sendPresence() {
+  if (MINI || !window.studio.presence) return;
+  const ch = state.channel && state.status === "ready" ? state.channel : null;
+  const p = !S.richPresence ? null : {
+    details: ch ? (ch.call ? "En appel privé" : `En vocal dans #${chanLabel(ch)}`) : "Sur l'accueil de Hush",
+    state: ch ? (ch.call ? "Avec Hush" : `${ch.guild || "Discord"} · ${Math.max(1, state.members.length)} personne${state.members.length > 1 ? "s" : ""}`) : "Choisit un vocal",
+    channel: ch ? ch.id : "",
+  };
+  const key = JSON.stringify(p);
+  if (key === presenceKey) return;
+  // Nouveau salon : le chrono repart
+  const before = presenceKey ? JSON.parse(presenceKey) : null;
+  if (!before || !p || before.channel !== p.channel) presenceSince = Date.now();
+  presenceKey = key;
+  clearTimeout(presenceT);
+  presenceT = setTimeout(() => window.studio.presence.set(p ? { details: p.details, state: p.state, since: presenceSince } : null), 600);
+}
+setInterval(sendPresence, 4000);
+setTimeout(sendPresence, 1500);

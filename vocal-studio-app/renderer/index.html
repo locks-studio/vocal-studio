@@ -2,9 +2,10 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob: vsmedia: https://cdn.discordapp.com https://media.discordapp.net https://*.discordapp.net https://i.scdn.co https://cdn-images.dzcdn.net https://e-cdns-images.dzcdn.net; media-src 'self' blob: vsmedia: https://cdn.discordapp.com https://media.discordapp.net https://*.discordapp.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; script-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob: vsmedia: https://cdn.discordapp.com https://media.discordapp.net https://*.discordapp.net https://i.scdn.co https://cdn-images.dzcdn.net https://e-cdns-images.dzcdn.net; media-src 'self' blob: vsmedia: https://cdn.discordapp.com https://media.discordapp.net https://*.discordapp.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; script-src 'self'">
 <title>Hush</title>
 <link rel="stylesheet" media="print" id="gfonts" href="https://fonts.googleapis.com/css2?family=Syne:wght@600;700;800&family=Figtree:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Silkscreen:wght@400;700&display=swap">
+<link rel="stylesheet" href="assets/fonts/fonts.css">
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="lyrics.css">
 </head>
@@ -23,16 +24,19 @@
   <div class="bg-tilt" id="bgTilt" aria-hidden="true"></div>
   <div class="bg-snow" id="bgSnow" aria-hidden="true"></div>
   <div class="bg-grain" id="bgGrain" aria-hidden="true"></div>
+  <div class="bg-fade" aria-hidden="true"></div>
+  <!-- Accueil : fondu ou flou sur toute la fenêtre (sous la barre du haut, qui le garde même quand elle se cache) -->
+  <div class="home-fx" aria-hidden="true"><i class="hfx-blur"></i><i class="hfx-veil"></i></div>
 
   <header class="titlebar">
     <div class="chan"><span>#</span> <b id="chanName">Hush</b></div>
     <div class="meta"><span id="status"><i class="dot"></i> Hors ligne</span><span id="guild"></span><span id="count"></span><button class="pill" id="showHidden" hidden></button></div>
     <div class="winbtns">
-      <button class="wb" id="homeBtn" title="Accueil" aria-label="Accueil"><svg viewBox="0 0 24 24"><path d="M4 11l8-7 8 7"/><path d="M6 9.5V20h12V9.5"/><path d="M10 20v-6h4v6"/></svg></button>
+      <button class="wb" id="homeBtn" title="Accueil" aria-label="Accueil"><svg viewBox="0 0 24 24"><path d="M4 11l8-7 8 7"/><path d="M6 9.5V20h12V9.5"/><path class="hole" d="M10 20v-6h4v6"/></svg></button>
       <button class="wb notif-btn" id="notifBtn" title="Notifications" aria-label="Notifications"><svg viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/></svg><i class="notif-dot" id="notifDot" hidden></i></button>
-      <button class="wb" id="togglePanel" title="Paramètres" aria-label="Ouvrir ou fermer les paramètres"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>
+      <button class="wb" id="togglePanel" title="Paramètres" aria-label="Ouvrir ou fermer les paramètres"><svg viewBox="0 0 24 24"><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/><circle class="hole" cx="12" cy="12" r="3"/></svg></button>
       <button class="wb" id="fullscreen" title="Plein écran (F11)" aria-label="Plein écran"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
-      <button class="wb" id="miniBtn" title="Mini-fenêtre (toujours au premier plan)" aria-label="Ouvrir la mini-fenêtre"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><rect x="11" y="11" width="7" height="6" rx="1.5"/></svg></button>
+      <button class="wb" id="miniBtn" title="Mini-fenêtre (toujours au premier plan)" aria-label="Ouvrir la mini-fenêtre"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><rect class="hole" x="11" y="11" width="7" height="6" rx="1.5"/></svg></button>
       <button class="wb" id="pin" title="Toujours au premier plan" aria-label="Garder la fenêtre au premier plan"><svg viewBox="0 0 24 24"><path d="M9 3h6l-1 6 4 4H6l4-4z"/><path d="M12 13v8"/></svg></button>
       <button class="wb" id="min" title="Réduire" aria-label="Réduire"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button>
       <button class="wb" id="max" title="Agrandir" aria-label="Agrandir"><svg viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="2"/></svg></button>
@@ -50,6 +54,8 @@
           <div class="feature-tag"><img id="featureAv" alt=""><span id="featureName"></span><b class="feature-live" id="featureLive">LIVE</b></div>
           <button class="feature-full" id="featureFull" title="Plein écran (double-clic)" aria-label="Plein écran"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
         </div>
+        <!-- Plusieurs caméras : côte à côte ; un clic en verrouille une en grand -->
+        <div class="feature-grid" id="featureGrid" hidden></div>
         <div class="feature-pick" id="featurePick" role="tablist" aria-label="Flux affiché"></div>
       </div>
       <div class="orbit-ring" id="ring"></div>
@@ -125,6 +131,7 @@
     </div>
 
     <div class="mini-grip" id="miniGrip" title="Redimensionner" aria-hidden="true"></div>
+    <div class="mini-edit" id="miniEdit" hidden><b>Glisse l'overlay où tu veux</b><small>Molette : plus grand ou plus petit · Échap pour finir</small><button class="ghost" id="miniEditDone" type="button">Terminé</button></div>
     <!-- Partage d'écran affiché dans Hush : fenêtre flottante, déplaçable et redimensionnable -->
     <div class="screen-view glass" id="screenView" hidden>
       <div class="screen-bar" id="screenBar"><i class="live-dot"></i><span id="screenTitle">Écran</span><button class="wb" id="screenStop" title="Arrêter le partage" aria-label="Arrêter le partage"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
@@ -133,15 +140,36 @@
     <!-- Choix de l'écran ou de la fenêtre à partager -->
     <div class="share-pick" id="sharePick" hidden>
       <section class="share-card glass" role="dialog" aria-modal="true" aria-labelledby="shareTitle">
-        <header><h3 id="shareTitle">Que veux-tu montrer ?</h3><button class="wb" id="sharePickClose" aria-label="Fermer"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header>
+        <header><h3 id="shareTitle">Partage d'écran</h3><button class="wb" id="sharePickClose" aria-label="Fermer"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header>
+        <nav class="share-tabs" id="shareTabs" role="tablist"><button type="button" role="tab" data-st="apps" aria-selected="true">Applications</button><button type="button" role="tab" data-st="screens" aria-selected="false">Écrans</button></nav>
         <div class="share-grid" id="shareGrid"></div>
-        <div class="row"><span>Garder le son du PC (pour les clips)</span><button class="switch" id="shareAudio" role="switch" aria-checked="false" aria-label="Garder le son du PC"></button></div>
+        <footer class="share-foot">
+          <div class="share-q"><span>Résolution</span><div class="seg" id="shareRes"><button data-v="720">720p</button><button data-v="1080">1080p</button><button data-v="source">Source</button></div></div>
+          <div class="share-q"><span>Images/s</span><div class="seg" id="shareFps"><button data-v="30">30</button><button data-v="60">60</button></div></div>
+          <label class="share-snd"><button class="switch" id="shareAudio" role="switch" aria-checked="false" aria-label="Partager le son du PC"></button><span>Son du PC</span></label>
+          <button class="cta" id="shareGo" disabled>Lancer le stream</button>
+        </footer>
         <p class="hint">Ceux qui ont Hush dans ton salon voient ton partage. Pour les autres membres, lance aussi le partage d'écran dans Discord : aucune appli ne peut le faire à sa place.</p>
       </section>
     </div>
 
+    <!-- Galerie des fonds Wallpaper Engine -->
+    <div class="share-pick" id="wePanel" hidden>
+      <section class="share-card glass" role="dialog" aria-modal="true" aria-labelledby="weTitle">
+        <header><h3 id="weTitle">Tes fonds Wallpaper Engine</h3><button class="wb" id="weClose" aria-label="Fermer"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header>
+        <p class="we-tip"><b>Conseil :</b> les fonds <b>« Vidéo animée »</b> donnent le meilleur résultat : ils bougent dans Hush comme dans Wallpaper Engine. Les scènes et les fonds web n'affichent que leur aperçu.</p>
+        <input type="search" id="weSearch" placeholder="Chercher un fond…" aria-label="Chercher un fond">
+        <div class="we-filters" id="weFilters">
+          <div class="we-chips" data-f="type" aria-label="Type"><button type="button" data-v="all">Tous</button><button type="button" data-v="video">Vidéos animées</button><button type="button" data-v="scene">Scènes</button><button type="button" data-v="web">Web</button><button type="button" data-v="other">Autres</button></div>
+          <div class="we-chips" data-f="src" aria-label="Provenance"><button type="button" data-v="all">Partout</button><button type="button" data-v="workshop">Workshop</button><button type="button" data-v="mine">Mes projets</button></div>
+          <div class="we-chips" data-f="sort" aria-label="Ordre"><button type="button" data-v="video">Vidéos d'abord</button><button type="button" data-v="az">A → Z</button></div>
+        </div>
+        <div class="share-grid we-grid" id="weGrid"></div>
+      </section>
+    </div>
+
     <!-- Appel : tu es seul, ça sonne / on attend -->
-    <div class="call-banner glass" id="callBanner" hidden><i class="call-dot"></i><div><b id="callTitle"></b><small id="callSub"></small></div></div>
+    <div class="call-banner glass" id="callBanner" hidden><i class="call-dot"></i><div><b id="callTitle"></b><small id="callSub"></small></div><button class="wb call-x" id="callClose" type="button" title="Cacher" aria-label="Cacher ce message"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
     <!-- Quelqu'un vient de lancer un vocal -->
     <div class="incoming glass" id="incoming" hidden>
       <img id="incomingAv" alt=""><div><b id="incomingText"></b><small id="incomingSub"></small></div>
@@ -152,34 +180,41 @@
     <div class="home" id="home" hidden>
       <button class="home-msg" id="homeMsg" type="button"></button>
       <!-- Sur le côté : tes salons les plus utilisés, et tes favoris -->
-      <aside class="home-side glass" id="homeSide" tabindex="0" aria-label="Top salons et favoris">
-        <svg class="hs-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.9-5.2-2.8-5.2 2.8 1-5.9L3.5 9.7l5.9-.8z"/></svg>
+      <aside class="home-side" id="homeSide" aria-label="Top salons et favoris">
         <div class="hs-in">
-        <nav class="hs-tabs" aria-label="Salons"><button type="button" data-hs="top">Top salons</button><button type="button" data-hs="fav">Favoris</button></nav>
+        <nav class="hs-tabs" aria-label="Salons"><button type="button" data-hs="top">Top</button><button type="button" data-hs="fav">Favoris</button><button type="button" data-hs="friends">Amis</button><button type="button" data-hs="hist">Historique</button></nav>
         <div class="hs-list" id="homeSideList"></div>
         </div>
       </aside>
+      <!-- Clic droit sur un salon : tes stats dans ce salon -->
+      <div class="hs-stats glass" id="hsStats" hidden></div>
       <p class="home-why" id="homeWhy" hidden></p>
       <p class="home-hint" id="homeHint" hidden>Hush marche sur les serveurs où le bot est invité.</p>
       <!-- Onglets discrets en bas : un clic ouvre un petit panneau de verre, un second clic le referme -->
       <section class="home-panel glass" id="homePanel" hidden>
         <div class="home-pane" data-ht="account" id="homeAccount"></div>
         <div class="home-pane" data-ht="people" id="homePeople">
-          <div class="fr-me"><span>Mon code ami : <b id="frCode">…</b></span><button type="button" class="ghost small" id="frCopy">Copier</button></div>
-          <form class="fr-add" id="frAdd"><input type="text" id="frInput" class="field" maxlength="40" placeholder="Code ami de la personne (ex. AB12CD)" aria-label="Code ami" autocomplete="off" spellcheck="false"><button type="button" class="ghost small" id="frPaste" title="Coller le code copié">Coller</button><button class="cta small">Ajouter</button></form>
-          <label class="fr-hide"><input type="checkbox" id="frHide"> Cacher à mes amis dans quel vocal je suis</label>
-          <label class="fr-hide"><input type="checkbox" id="frRank"> Apparaître dans le classement public</label>
+          <div class="hp-head"><h2 class="hp-title">Mes amis</h2><button type="button" class="hp-code" id="frCopy" title="Copier mon code ami"><small>Mon code</small><b id="frCode">…</b><i>Copier</i></button></div>
+          <div class="fr-me" hidden></div>
+          <form class="fr-add hp-add" id="frAdd"><input type="text" id="frInput" class="field" maxlength="40" placeholder="Code ami de la personne (ex. AB12CD)" aria-label="Code ami" autocomplete="off" spellcheck="false"><button type="button" class="ghost small" id="frPaste" title="Coller le code copié">Coller</button><button class="cta small">Ajouter</button></form>
+          <div class="hp-toggles"><label class="fr-hide hp-tog"><input type="checkbox" id="frHide"><span>Cacher mon vocal à mes amis</span></label>
+          <label class="fr-hide hp-tog"><input type="checkbox" id="frRank"><span>Dans le classement public</span></label></div>
           <div id="frList"></div>
         </div>
         <div class="home-pane" data-ht="history" id="homeHistory"></div>
         <div class="home-pane" data-ht="top" id="homeTop"></div>
         <div class="home-pane" data-ht="admin" id="homeAdmin"></div>
       </section>
+      <div class="home-quick">
+        <button type="button" class="hq-btn hq-ov" id="homeOverlay" role="switch" aria-checked="true" title="La mini-fenêtre de Hush au-dessus de tes jeux"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><rect x="11" y="11" width="7" height="6" rx="1.5"/></svg><span>Overlay</span><i class="hq-sw"></i></button>
+        <button type="button" class="hq-btn hq-dc" id="homeDiscord" title="Ouvrir Discord"><img src="assets/discord-logo.png" alt=""><span>Aller sur Discord</span></button>
+      </div>
+      <div class="home-blur" aria-hidden="true"></div>
+      <div class="home-veil" title="Fond de l'accueil : fondu ou flou"><button type="button" id="homeVeilMode" class="hv-mode" title="Passer du fondu au flou" aria-label="Passer du fondu au flou"><svg class="hv-fade" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5v17A8.5 8.5 0 0 0 12 3.5z" fill="currentColor"/></svg><svg class="hv-blur" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3" fill="currentColor"/><circle cx="12" cy="12" r="6" opacity=".6"/><circle cx="12" cy="12" r="9.2" opacity=".3"/></svg><b id="homeVeilLabel">Fondu</b></button><input type="range" id="homeVeil" min="0" max="1" step="0.05" aria-label="Fond de l'accueil"></div>
       <nav class="home-tabs" id="homeTabs" aria-label="Accueil">
         <button type="button" id="homeInvite" class="invite" title="Il faut le droit de gérer le serveur pour inviter le bot."><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="8" r="4"/><path d="M3 21a7 7 0 0 1 14 0"/><path d="M19 8v6M16 11h6"/></svg><span>Inviter le bot</span></button>
         <button type="button" data-ht="account"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg><span>Connexion</span></button>
         <button type="button" data-ht="people"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14.2a6.5 6.5 0 0 1 3.5 5.8"/></svg><span>Mes amis</span></button>
-        <button type="button" data-ht="history"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></svg><span>Historique</span></button>
         <button type="button" data-ht="top"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M7 6H4v1a4 4 0 0 0 3.5 4M17 6h3v1a4 4 0 0 1-3.5 4M12 14v4M8 21h8M9.5 18h5"/></svg><span>Classement</span></button>
         <button type="button" data-ht="admin" id="adminTab" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.2 7.8-8 9-4.8-1.2-8-4.5-8-9V6z"/><path d="M9 12l2 2 4-4"/></svg><span>Admin</span></button>
         <button type="button" id="homeStudio" class="studio"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg><span>Personnaliser</span></button>
@@ -187,10 +222,12 @@
     </div>
 
     <!-- Mode Personnaliser : un vocal simulé, seul, pour tout essayer -->
+    <label class="sb-guests glass" id="sbGuests" hidden title="Nombre de personnes dans le vocal simulé">
+      <b id="sbGuestsOut">1</b><input type="range" id="sbGuestsRange" min="1" max="24" step="1" aria-label="Nombre de personnes dans le vocal simulé"><small>pers.</small>
+    </label>
     <div class="sandbox-pill glass" id="sandboxPill" hidden>
       <span><b>Personnalisation</b> · vocal simulé, rien n'est envoyé</span>
       <button type="button" id="sandboxTalk" class="on">Je parle</button>
-      <button type="button" id="sandboxGuests">+ Invités</button>
       <button type="button" id="sandboxQuit" class="quit">Quitter</button>
     </div>
 
@@ -207,7 +244,7 @@
       <header class="chat-head"><b id="chatTitle">Tchat</b><button class="wb" id="chatClose" aria-label="Fermer le tchat"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header>
       <div class="chat-list" id="chatList" role="log" aria-live="polite"></div>
       <p class="chat-why" id="chatWhy" hidden></p>
-      <form class="chat-form" id="chatForm"><input type="text" id="chatInput" maxlength="1900" placeholder="Écrire un message…" aria-label="Écrire un message" autocomplete="off"><button class="wb" type="submit" aria-label="Envoyer"><svg viewBox="0 0 24 24"><path d="M4 12l16-8-6 16-2.5-6.5z"/></svg></button></form>
+      <form class="chat-form" id="chatForm"><button class="wb chat-attach" type="button" id="chatAttach" title="Envoyer une photo ou un fichier (8 Mo max) · tu peux aussi coller ou glisser" aria-label="Envoyer une photo ou un fichier"><svg viewBox="0 0 24 24"><path d="M20.5 11.5l-8.2 8.2a5 5 0 0 1-7.1-7.1l8.6-8.6a3.4 3.4 0 0 1 4.8 4.8l-8.4 8.4a1.7 1.7 0 0 1-2.4-2.4l7.7-7.7"/></svg></button><input type="file" id="chatFile" multiple hidden><input type="text" id="chatInput" maxlength="1900" placeholder="Écrire un message…" aria-label="Écrire un message" autocomplete="off"><button class="wb" type="submit" aria-label="Envoyer"><svg viewBox="0 0 24 24"><path d="M4 12l16-8-6 16-2.5-6.5z"/></svg></button></form>
     </section>
 
     <nav class="dock glass" id="dock" aria-label="Contrôles d'appel">
@@ -226,6 +263,7 @@
   <!-- Notifications : demandes d'ami, invitations, amis en vocal -->
   <section class="notif-pop glass" id="notifPop" aria-label="Notifications" hidden>
     <header class="nt-head"><b>Notifications</b><button class="linkbtn" id="notifClear" type="button">Tout effacer</button></header>
+    <nav class="nt-filters" id="notifFilters" aria-label="Trier les notifications"><button type="button" data-nf="all">Tout</button><button type="button" data-nf="req">Demandes</button><button type="button" data-nf="invite">Invitations</button><button type="button" data-nf="voice">En vocal</button></nav>
     <div class="nt-list" id="notifList"></div>
   </section>
 
@@ -235,19 +273,23 @@
       <aside class="set-side">
         <label class="set-search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg><input type="search" id="setSearch" placeholder="Rechercher" aria-label="Rechercher dans les paramètres" spellcheck="false" autocomplete="off"></label>
         <nav class="tabs" id="tabs" role="tablist" aria-orientation="vertical">
-          <div class="set-cat">Apparence</div>
+          <div class="set-cat"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18c1.2 0 1.8-.9 1.5-1.9-.4-1.2.4-2.4 1.7-2.4H17a4 4 0 0 0 4-4c0-5.2-4-9.7-9-9.7z"/><circle cx="7.5" cy="11" r="1.3"/><circle cx="10.5" cy="7" r="1.3"/><circle cx="15.5" cy="7.5" r="1.3"/></svg><span>Apparence</span></div>
           <button role="tab" data-tab="looks">Préréglages</button>
           <button role="tab" data-tab="general">Disposition</button>
           <button role="tab" data-tab="avatars">Avatars et anneau</button>
+          <button role="tab" data-tab="names">Pseudos</button>
           <button role="tab" data-tab="anim">Animation</button>
           <button role="tab" data-tab="effets">Effets</button>
           <button role="tab" data-tab="fond">Fond</button>
           <button role="tab" data-tab="theme">Thème</button>
-          <div class="set-cat">Audio et vidéo</div>
+          <button role="tab" data-tab="cursor">Curseur</button>
+          <div class="set-cat"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg><span>Audio et vidéo</span></div>
           <button role="tab" data-tab="sound">Musique</button>
-          <button role="tab" data-tab="video">Vidéo et fenêtre</button>
+          <button role="tab" data-tab="video">Vidéo</button>
+          <button role="tab" data-tab="window">Fenêtre</button>
           <button role="tab" data-tab="overlay">Overlay en jeu</button>
-          <div class="set-cat">Compte</div>
+          <button role="tab" data-tab="dcbtn" id="tabDcBtn" hidden>Bouton Discord</button>
+          <div class="set-cat"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 20.5c1.4-3.6 4.4-5.5 8-5.5s6.6 1.9 8 5.5"/></svg><span>Compte</span></div>
           <button role="tab" data-tab="account">Compte et langue</button>
         </nav>
       </aside>
@@ -271,9 +313,9 @@
           </div>
           <div class="group">
             <div class="label">Mes préréglages</div>
+            <button class="hush-drop" id="presetImport" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4M7.5 8.5 12 4l4.5 4.5"/><path d="M4 14v3.5A2.5 2.5 0 0 0 6.5 20h11a2.5 2.5 0 0 0 2.5-2.5V14"/></svg><span><b>Importer un fichier .hush</b><small>Clique ici, ou glisse le fichier n'importe où dans les paramètres</small></span></button>
             <div class="row" style="gap:8px"><input type="text" id="presetName" class="field" maxlength="40" placeholder="Nom (ex. Stream rouge)" aria-label="Nom du préréglage" spellcheck="false" style="flex:1;min-width:0"><button class="ghost" id="presetSave">Enregistrer</button></div>
             <ul class="sound-list" id="presetList"></ul>
-            <button class="linkbtn" id="presetImport">Importer un fichier .hush</button>
             <input type="file" id="presetFile" accept=".hush,application/json" multiple hidden>
             <p class="hint">Un préréglage garde tout le visuel : disposition, anneau et ses couleurs, fond et ses couleurs, image et son zoom, flou, pseudos, police, animations, effets, lecteur. ⇩ l'exporte pour le partager.</p>
           </div>
@@ -282,16 +324,21 @@
         <div class="tab-panel" data-tab="general" role="tabpanel">
           <h4 class="sec">Disposition</h4>
           <div class="group">
-            <div class="seg" id="layoutSeg"><button data-v="strip">Bande</button><button data-v="film">Cinéma 3D</button><button data-v="cinema">Dynamique</button><button data-v="free">Libre</button><button data-v="grid">Grille</button><button data-v="orbit">Orbite</button><button data-v="scene">Scène</button><button data-v="discord">Discord</button></div>
+            <div class="seg" id="layoutSeg"><button data-v="strip">Bande</button><button data-v="film">Cinéma 3D</button><button data-v="cinema">Dynamique</button><button data-v="plunge">Plongée</button><button data-v="free">Libre</button><button data-v="grid">Grille</button><button data-v="orbit">Orbite</button><button data-v="scene">Scène</button><button data-v="discord">Discord</button></div>
             <div class="row"><span>Vertical (format portrait)</span><button class="switch" id="vertical" role="switch" aria-label="Disposition verticale"></button></div>
             <div class="row" id="vertNameRow"><span>Pseudo au-dessus de l'avatar</span><button class="switch" id="vertNameTop" role="switch" aria-label="Pseudo au-dessus en vertical"></button></div>
+            <div class="label">Quand des caméras sont allumées</div>
+            <div class="seg" id="camViewSeg"><button data-v="tile">Dans ma disposition</button><button data-v="stream">Vue stream</button><button data-v="film">Cinéma 3D</button></div>
+            <p class="hint">« Dans ma disposition » : ta disposition ne change pas, chaque caméra prend la place de l'avatar, en plus grand. « Vue stream » : les caméras côte à côte en grand. « Cinéma 3D » : les caméras dans la scène 3D. Un partage d'écran (stream) s'affiche toujours en grand.</p>
+            <p class="hint">« Plongée » : la caméra plonge sur le côté de celui qui parle, et passe de l'un à l'autre en glissant.</p>
             <p class="hint">Bande, Cinéma 3D, Dynamique, Grille et Discord se mettent en hauteur : pratique pour un stream ou une vidéo en format vertical.</p>
-            <p class="hint" id="freeHint" hidden>Libre : fais glisser les membres où tu veux. La caméra 3D va vers celui qui parle (désactivable). <button class="linkbtn" id="freeReset" type="button">Les replacer en grille</button></p>
+            <p class="hint" id="freeHint" hidden>Libre : fais glisser les membres où tu veux, même hors de l'écran : garde-les contre le bord et le plan s'agrandit. La caméra recadre pour montrer tout le monde et va vers celui qui parle (désactivable). <button class="linkbtn" id="freeReset" type="button">Les replacer en grille</button></p>
           </div>
           <div class="group">
             <div class="label"><label for="players">Joueurs affichés</label><output id="playersOut"></output></div>
             <input type="range" id="players" min="1" max="99" step="1">
             <p class="hint">Moins il y a de joueurs, plus les avatars sont grands. Quelqu'un qui parle est toujours affiché.</p>
+            <div class="row"><span>Masquer les membres muets</span><button class="switch" id="hideMuted" role="switch" aria-label="Masquer les membres muets"></button></div>
           </div>
           <div class="group">
             <div class="label"><label for="zoomRange">Zoom</label><output id="zoomOut"></output></div>
@@ -301,7 +348,7 @@
           <h4 class="sec">Caméra</h4>
           <div class="group">
             <div class="row"><span>Caméra qui suit celui qui parle</span><button class="switch" id="camera" role="switch" aria-label="Caméra qui suit celui qui parle"></button></div>
-            <p class="hint">Modes Cinéma 3D et Bande. Clic-glisser pour la déplacer, Ctrl+clic sur quelqu'un pour la verrouiller sur lui. Sans action pendant 2,5 s, elle repart sur celui qui parle.</p>
+            <p class="hint">Modes Cinéma 3D, Plongée et Bande. Clic-glisser pour la déplacer, Ctrl+clic sur quelqu'un pour la verrouiller sur lui. Sans action pendant 2,5 s, elle repart sur celui qui parle.</p>
           </div>
         </div>
 
@@ -309,13 +356,14 @@
         <div class="tab-panel" data-tab="avatars" role="tabpanel">
           <h4 class="sec">Quand quelqu'un parle</h4>
           <div class="group"><div class="label">Anneau</div>
-            <div class="seg" id="ringSeg"><button data-v="aura">Aura</button><button data-v="wave">Vagues</button><button data-v="flame">Flammes</button><button data-v="gradient">Dégradé</button><button data-v="solid">Plein</button></div>
+            <div class="seg" id="ringSeg"><button data-v="aura">Spaghetti</button><button data-v="wave">Ondes</button><button data-v="gradient">Dégradé</button><button data-v="solid">Plein</button></div>
             <div class="label">Couleur de l'anneau</div>
-            <div class="seg" id="ringFromSeg"><button data-v="origin">Basique</button><button data-v="custom">Ma couleur</button><button data-v="cover">Pochette</button><button data-v="duo">Dégradé 2 couleurs</button><button data-v="avatar">Avatar de chacun</button></div>
-            <div class="row" id="ringColorRow"><label for="ringColor" id="ringColorLabel">Ma couleur</label><input type="color" id="ringColor"></div>
+            <div class="seg" id="ringFromSeg"><button data-v="origin">Base</button><button data-v="avatar">Profil</button><button data-v="friends">Indépendant</button><button data-v="ambi">Ambilight</button><button data-v="custom">Unicolor</button><button data-v="cover">Album</button><button data-v="duo">Dégradé 2 couleurs</button></div>
+            <div class="row" id="ringColorRow"><label for="ringColor" id="ringColorLabel">Unicolor</label><input type="color" id="ringColor"></div>
             <div class="row" id="ringColor2Row" hidden><label for="ringColor2">Couleur 2</label><input type="color" id="ringColor2"></div>
-            <p class="hint" id="ringCoverHint" hidden>L'anneau prend les couleurs de la pochette du morceau en cours.</p>
-            <p class="hint">Avatar de chacun : l'anneau de chaque personne est un dégradé des deux couleurs principales de sa photo de profil.</p>
+            <p class="hint" id="ringCoverHint" hidden>L'anneau prend les couleurs de l'album du morceau en cours.</p>
+            <p class="hint">Profil : l'anneau de chacun reprend les deux couleurs principales de sa photo. Indépendant : tu choisis la couleur de chacun, toi compris (clic droit sur la personne › Couleur de son anneau). Ambilight : l'anneau prolonge les couleurs du bord de la photo, tout autour. Unicolor : une seule couleur pour tout le monde.</p>
+            <div id="friendColors" class="fc-list" hidden></div>
           </div>
           <div class="group">
             <div class="label"><label for="glow">Intensité du halo</label><output id="glowOut"></output></div>
@@ -323,7 +371,7 @@
           </div>
           <div class="group">
             <div class="label"><label for="voiceMin">Ignorer les voix trop faibles</label><output id="voiceMinOut"></output></div>
-            <input type="range" id="voiceMin" min="0" max="0.5" step="0.01">
+            <input type="range" id="voiceMin" min="0" max="1" step="0.01">
             <p class="hint">Sous ce volume (souffle, bruit de fond), l'anneau ne s'allume pas et la caméra ne va pas sur la personne. Avec le bot : c'est lui qui mesure le volume.</p>
           </div>
           <h4 class="sec">Apparence</h4>
@@ -331,28 +379,45 @@
             <div class="seg two" id="shapeSeg"><button data-v="round">Rond</button><button data-v="squircle">Carré</button></div>
             <div class="row"><span>Ombre portée</span><button class="switch" id="avShadow" role="switch" aria-label="Ombre portée sous les avatars"></button></div>
             <div class="row"><span>Contour</span><button class="switch" id="avOutline" role="switch" aria-label="Contour autour des avatars"></button></div>
-            <div class="row" id="avOutlineAutoRow"><span>Couleur de l'avatar (au lieu du noir)</span><button class="switch" id="avOutlineAuto" role="switch" aria-label="Contour de la couleur de l'avatar"></button></div>
+            <div id="avOutlineAutoRow">
+              <div class="label">Couleur du contour</div>
+              <div class="seg" id="avOutlineColorSeg"><button data-v="black">Noir</button><button data-v="auto">Couleur de l'avatar</button><button data-v="custom">Au choix</button></div>
+              <div class="row" id="avOutlineCustomRow"><label for="avOutlineCustom">Couleur du contour</label><input type="color" id="avOutlineCustom"></div>
+            </div>
+            <p class="hint">L'ombre portée prend les couleurs du bord de chaque photo, comme l'Ambilight.</p>
           </div>
+        </div>
+
+        <!-- ——— Pseudos : à part, avec leur hauteur ——— -->
+        <div class="tab-panel" data-tab="names" role="tabpanel">
           <h4 class="sec">Pseudos</h4>
           <div class="group">
             <div class="row"><span>Afficher les pseudos</span><button class="switch" id="names" role="switch" aria-label="Afficher les pseudos"></button></div>
             <div class="label">Cacher les pseudos (pour un stream)</div>
-            <div class="seg" id="nameMaskSeg"><button data-v="none">Non</button><button data-v="hide">Masqués</button><button data-v="blur">Flous</button><button data-v="snow">Neige télé</button><button data-v="glitch">Glitch couleur</button></div>
+            <div class="seg" id="nameMaskSeg"><button data-v="none">Non</button><button data-v="hide">Masqués</button><button data-v="blur">Flous</button></div>
             <div class="row" id="nameHoverRow"><span>Voir le pseudo au survol de la souris</span><button class="switch" id="nameHover" role="switch" aria-label="Voir le pseudo au survol"></button></div>
             <div class="label">Position</div>
             <div class="seg two" id="namePosSeg"><button data-v="top">En haut</button><button data-v="bottom">En bas</button></div>
+            <div class="label"><label for="nameShift">Hauteur</label><output id="nameShiftOut"></output></div>
+            <input type="range" id="nameShift" min="-40" max="40" step="1">
+            <p class="hint">À droite, le pseudo monte un peu au-dessus de l'avatar ; à gauche, il descend. Double-clic sur la barre : au milieu.</p>
+            <div class="row"><span>Adapter la taille à chaque pseudo</span><button class="switch" id="nameFit" role="switch" aria-label="Adapter la taille de chaque pseudo à sa longueur"></button></div>
+            <p class="hint">Adapter : un pseudo long devient un peu plus petit pour s'afficher en entier, chez tout le monde.</p>
             <div class="label"><label for="nameSize">Taille</label><output id="nameSizeOut"></output></div>
             <input type="range" id="nameSize" min="0.5" max="2" step="0.05">
             <div class="row"><label for="fontSel">Police</label><select id="fontSel" class="field"></select></div>
             <div class="row"><span>« (toi) » après ton pseudo</span><button class="switch" id="showMe" role="switch" aria-label="Afficher (toi) après ton pseudo"></button></div>
-            <div class="row"><span>Masquer les membres muets</span><button class="switch" id="hideMuted" role="switch" aria-label="Masquer les membres muets"></button></div>
           </div>
         </div>
 
         <!-- ——— Effets : glitch façon Organisation Phantom ——— -->
         <div class="tab-panel" data-tab="effets" role="tabpanel">
-          <h4 class="sec">Glitch</h4>
+          <h4 class="sec">Avatars</h4>
           <div class="group">
+            <div class="row"><span>Vieille télé</span><button class="switch" id="fxTv" role="switch" aria-label="Effet vieille télé sur les avatars"></button></div>
+            <p class="hint">L'effet de l'accueil, aussi en vocal : les avatars en noir et blanc, des lignes, de la neige en continu et un petit glitch de temps en temps. L'anneau garde ses couleurs.</p>
+          </div>
+          <div class="group" hidden>
             <div class="seg" id="glitchSeg"><button data-v="off">Aucun</button><button data-v="bg">Fond</button><button data-v="avatars">Avatars</button><button data-v="both">Les deux</button></div>
             <div class="label">Style</div>
             <div class="seg two" id="glitchStyleSeg"><button data-v="rgb">Couleur</button><button data-v="snow">Neige cathodique</button></div>
@@ -386,19 +451,33 @@
         <div class="tab-panel" data-tab="fond" role="tabpanel">
           <h4 class="sec">Fond</h4>
           <div class="group">
-            <div class="bg-pick" id="bgSeg"><button data-v="pinkspace" title="Espace rose"><span class="bg-dot"></span><small>Espace rose</small></button><button data-v="space" title="Espace"><span class="bg-dot"></span><small>Espace</small></button><button data-v="solid" title="Uni"><span class="bg-dot"></span><small>Uni</small></button><button data-v="gradient" title="Dégradé"><span class="bg-dot"></span><small>Dégradé</small></button><button data-v="profile" title="Profil"><span class="bg-dot"></span><small>Profil</small></button><button data-v="duo" title="Double dégradé"><span class="bg-dot"></span><small>Double dégradé</small></button><button data-v="image" title="Image / GIF"><span class="bg-dot"></span><small>Image / GIF</small></button></div>
-            <button class="ghost" id="bgPick" hidden>Choisir un fond</button>
+            <div class="bg-groups" id="bgSeg">
+              <div class="bg-grp"><small class="bg-grp-t">Espace</small><div class="bg-pick"><button data-v="space" title="Espace"><span class="bg-dot"></span><small>Espace</small></button><button data-v="pinkspace" title="Espace rose"><span class="bg-dot"></span><small>Espace rose</small></button></div></div>
+              <div class="bg-grp"><small class="bg-grp-t">Couleurs</small><div class="bg-pick"><button data-v="solid" title="Uni"><span class="bg-dot"></span><small>Uni</small></button><button data-v="gradient" title="Dégradé"><span class="bg-dot"></span><small>Dégradé</small></button><button data-v="duo" title="Double dégradé"><span class="bg-dot"></span><small>Double dégradé</small></button></div></div>
+              <div class="bg-grp"><small class="bg-grp-t">Personnalisé</small><div class="bg-pick"><button data-v="profile" title="Profil"><span class="bg-dot"></span><small>Profil</small></button><button data-v="we" id="bgWe" title="Wallpaper Engine (clic : choisir un fond)" hidden><span class="bg-dot"></span><small>Wallpaper Engine</small></button><button data-v="image" title="Image ou GIF (clic : en choisir une)"><span class="bg-dot"></span><small>Image / GIF</small></button><button data-v="video" title="Vidéo (clic : en choisir une)"><span class="bg-dot"></span><small>Vidéo</small></button></div></div>
+            </div>
+            <button class="ghost gone" id="bgPick" hidden>Choisir un fond</button>
+            <p class="hint bg-res" id="bgRes" hidden><b>Meilleure qualité :</b> la taille de ton écran (souvent 1920 × 1080, ou 2560 × 1440).<br>Image : PNG, JPG ou WebP. Vidéo : MP4 (H.264) ou WebM, en boucle, 30 ou 60 images/s, moins de 100 Mo ; le son est coupé. GIF : 1280 × 720 suffit (au-delà, ça devient lourd).</p>
+            <button class="ghost gone" id="wePick" hidden>Changer de fond Wallpaper Engine</button>
             <div class="row" id="bgColorRow" hidden><label for="bgColor" id="bgColorLabel">Couleur du fond</label><input type="color" id="bgColor"></div>
             <div class="row" id="bgColor2Row" hidden><label for="bgColor2">Couleur 2</label><input type="color" id="bgColor2"></div>
             <input type="file" id="bgFile" accept="image/*" hidden>
-            <p class="hint">« Profil » : la photo de profil de celui qui parle, en grand et floutée. « Double dégradé » : deux couleurs au choix. « Image / GIF » garde ton image en pleine qualité ; les GIF et les vidéos bougent.</p>
+            <p class="hint">« Profil » : la photo de profil de celui qui parle, en grand et floutée. « Double dégradé » : deux couleurs au choix. « Image / GIF » et « Vidéo » gardent ton fichier en pleine qualité. Clique à nouveau sur un rond déjà choisi pour changer de fichier.</p>
           </div>
           <div class="group" id="bgZoomGroup" hidden>
+            <div class="label"><span>Taille de l'image</span></div>
+            <div class="seg" id="bgFitSeg"><button data-v="cover">Remplir</button><button data-v="native">Taille réelle</button><button data-v="contain">Entière</button></div>
+            <p class="hint" id="bgFitHint"></p>
             <div class="label"><label for="bgZoom">Zoom de l'image</label><output id="bgZoomOut"></output></div>
-            <input type="range" id="bgZoom" min="0.5" max="3" step="0.05">
+            <input type="range" id="bgZoom" min="0.25" max="3" step="0.05">
             <button class="linkbtn" id="bgZoomReset">Revenir à 100 %</button>
+            <div id="bgPanXRow"><div class="label"><label for="bgPanX">Déplacer en largeur</label></div><input type="range" id="bgPanX" min="0" max="1" step="0.005"></div>
+            <div id="bgPanYRow"><div class="label"><label for="bgPanY">Déplacer en hauteur</label></div><input type="range" id="bgPanY" min="0" max="1" step="0.005"></div>
           </div>
           <div class="group">
+            <div class="label"><label for="bgFade">Fondu du fond</label><output id="bgFadeOut"></output></div>
+            <input type="range" id="bgFade" min="0" max="0.9" step="0.05">
+            <p class="hint">Assombrit le fond en vocal, et un peu la barre du haut. Le flou est juste en dessous.</p>
             <div class="label"><label for="bgBlur">Flou du fond</label><output id="bgBlurOut"></output></div>
             <input type="range" id="bgBlur" min="0" max="80" step="1">
             <div class="seg two" id="blurTypeSeg" style="grid-template-columns:repeat(3,1fr)"><button data-v="gaussian">Doux</button><button data-v="motion">Mouvement</button><button data-v="frost">Verre dépoli</button></div>
@@ -407,6 +486,11 @@
 
         <!-- ——— Thème : la couleur de l'interface ——— -->
         <div class="tab-panel" data-tab="theme" role="tabpanel">
+          <h4 class="sec">Style des fenêtres</h4>
+          <div class="group">
+            <div class="seg two" id="uiDaSeg"><button data-v="home">Limitless</button><button data-v="glass">Verre clair</button></div>
+            <p class="hint">Limitless : verre fumé sombre et texte blanc partout (paramètres, tchat, notifications, menus). Verre clair : l'ancien style.</p>
+          </div>
           <h4 class="sec">Couleur d'accent</h4>
           <div class="skins" id="skins" hidden></div>
           <div class="group">
@@ -416,8 +500,35 @@
           </div>
         </div>
 
+        <!-- ——— Curseur : la souris dans Hush ——— -->
+        <div class="tab-panel" data-tab="cursor" role="tabpanel">
+          <h4 class="sec">Curseur</h4>
+          <div class="group">
+            <div class="cur-grid" id="cursorSeg">
+              <button data-v="system"><i class="cur-prev"></i><small>Windows</small></button>
+              <button data-v="arrow"><i class="cur-prev"></i><small>Flèche Hush</small></button>
+              <button data-v="add" id="cursorAdd" title="Créer un curseur avec ton image (PNG, GIF animé…)"><i class="cur-prev empty"></i><small>Nouveau</small></button>
+            </div>
+            <input type="file" id="cursorFile" accept="image/png,image/gif,image/webp,image/svg+xml" hidden>
+            <div class="row" id="cursorEdit" hidden><input type="text" id="cursorName" maxlength="24" placeholder="Nom du curseur" aria-label="Nom du curseur"><button class="ghost" id="cursorDel" type="button">Supprimer</button></div>
+            <div class="row" id="cursorColorRow"><label for="cursorColor">Couleur</label><input type="color" id="cursorColor"></div>
+            <div class="label"><label for="cursorSize">Taille</label><output id="cursorSizeOut"></output></div>
+            <input type="range" id="cursorSize" min="16" max="64" step="2">
+            <p class="hint">Le curseur change seulement dans Hush. « + » crée un curseur avec ton image : PNG à fond transparent, ou GIF animé (jusqu'à 1 Mo). La pointe est en haut à gauche. Tes curseurs restent enregistrés : clique sur l'un d'eux pour le renommer ou le supprimer.</p>
+          </div>
+        </div>
+
         <!-- ——— 4. Musique ——— -->
         <div class="tab-panel" data-tab="sound" role="tabpanel">
+          <h4 class="sec">Sons de l'interface</h4>
+          <div class="group">
+            <div class="row"><span>Petits sons (clics, notifications, caméra, stream)</span><button class="switch" id="sfx" role="switch" aria-label="Sons de l'interface"></button></div>
+            <div id="sfxVolRow">
+              <div class="label"><label for="sfxVol">Volume des sons</label><output id="sfxVolOut"></output></div>
+              <input type="range" id="sfxVol" min="0" max="1" step="0.05">
+            </div>
+          </div>
+          <h4 class="sec">Musique</h4>
           <div class="group">
             <div class="row"><span>Lecteur musique</span><button class="switch" id="musicOn" role="switch" aria-label="Afficher le lecteur musique"></button></div>
             <div class="row"><span>Paroles autour des avatars</span><button class="switch" id="lyricsOn" role="switch" aria-label="Afficher les paroles autour des avatars"></button></div>
@@ -433,14 +544,14 @@
             <div class="row"><span>Les paroles bousculent les avatars (et celui qui parle les pousse)</span><button class="switch" id="lyricsPush" role="switch" aria-label="Les paroles bousculent les avatars qui ne parlent pas"></button></div>
             <div class="music-box" id="musicFields">
               <div class="label">Source</div>
-              <div class="seg two" id="musicSrcSeg"><button data-v="files">Mes sons</button><button data-v="pc">Ce PC</button><button data-v="spotify">Compte Spotify</button></div>
+              <div class="seg two" id="musicSrcSeg"><button data-v="files">Mes sons</button><button data-v="pc">Ce PC</button></div>
               <div class="music-fields" data-src="files">
                 <button class="ghost" id="soundsAdd">Ajouter des sons</button>
                 <button class="ghost rec" id="recBtn"><i></i><span>Enregistrer au micro</span></button>
                 <div class="label" style="flex-basis:100%"><label for="volume">Volume</label><output id="volumeOut"></output></div>
                 <input type="range" id="volume" min="0" max="1" step="0.01">
                 <ul class="sound-list" id="soundList"></ul>
-                <p class="hint">Chaque son a son titre (clic pour renommer), sa pochette 🖼 et ses paroles ♪.</p>
+                <p class="hint">Chaque son a son titre (clic pour renommer), son album 🖼 et ses paroles ♪.</p>
                 <p class="hint">Les sons sont joués sur ton PC. Pour que tout le salon les entende, partage ton écran avec le son dans Discord.</p>
               </div>
               <div class="music-fields" data-src="pc">
@@ -456,16 +567,20 @@
               </div>
               <div class="music-fields" data-src="manual">
                 <input type="text" id="musicTitleIn" maxlength="40" placeholder="Titre affiché" aria-label="Titre de la musique">
-                <button class="ghost" id="musicPick">Choisir la pochette</button>
+                <button class="ghost" id="musicPick">Choisir l'album</button>
                 <input type="file" id="musicFile" accept="image/*" hidden>
               </div>
               <p class="hint music-status" id="musicStatus"></p>
               <h4 class="sec">Apparence du lecteur</h4>
               <div class="label">Couleur</div>
-              <div class="seg two" id="playerColorSeg"><button data-v="cover">Pochette</button><button data-v="accent">Couleur d'accent</button></div>
+              <div class="seg two" id="playerColorSeg"><button data-v="cover">Album</button><button data-v="accent">Couleur d'accent</button></div>
               <div class="label">Fond</div>
               <div class="seg two" id="playerBgSeg"><button data-v="mosaic">Mosaïque</button><button data-v="gradient">Dégradé</button></div>
-              <p class="hint">Fais glisser le lecteur pour le déplacer ; l'arc en bas à droite change sa taille.</p>
+              <div class="label">Style</div>
+              <div class="seg two" id="playerStyleSeg"><button data-v="card">Carte</button><button data-v="vinyl">Mini-vinyle</button></div>
+              <div class="label"><label for="playerSize">Taille du lecteur</label><output id="playerSizeOut"></output></div>
+              <input type="range" id="playerSize" min="160" max="600" step="10">
+              <p class="hint">La taille reste celle que tu choisis, même si tu agrandis ou rétrécis la fenêtre. Fais glisser le lecteur pour le déplacer ; l'arc en bas à droite change aussi sa taille.</p>
             </div>
           </div>
         </div>
@@ -474,11 +589,33 @@
         <div class="tab-panel" data-tab="video" role="tabpanel">
           <h4 class="sec">Caméra et partage d'écran</h4>
           <p class="hint">Les boutons caméra et écran de la barre d'appel les affichent en grand dans Hush, et tes amis qui ont Hush dans le même salon les voient aussi (et toi les leurs). Pour les membres sans Hush, allume-les aussi dans Discord : Discord ne laisse aucune appli toucher à la vidéo d'un appel.</p>
-          <h4 class="sec">Clips</h4>
           <div class="group">
-            <div class="row"><span>Inclure le son du PC (voix Discord, musique)</span><button class="switch" id="clipAudio" role="switch" aria-label="Inclure le son du PC dans les clips"></button></div>
-            <div class="row"><span>Bouton ⏺ de la barre d'appel, ou F9</span><button class="ghost" id="openClips">Ouvrir le dossier</button></div>
-            <p class="hint">Enregistre la fenêtre Hush en vidéo (WebM, 60 images/s) dans Vidéos\Hush, 15 minutes au plus.</p>
+            <div class="label">Caméra utilisée</div>
+            <div class="cam-list" id="camList" role="radiogroup" aria-label="Caméra utilisée"></div>
+            <select id="camDevice" class="field" hidden></select>
+          </div>
+          <h4 class="sec clips-only">Clips (Preview)</h4>
+          <div class="group clips-only">
+            <div class="row"><span>Replay : enregistrer en continu</span><button class="switch" id="replayOn" role="switch" aria-label="Replay en continu"></button></div>
+            <div class="row"><span>Lancer le replay avec Hush</span><button class="switch" id="replayAuto" role="switch" aria-label="Lancer le replay avec Hush"></button></div>
+            <div class="label">Durée d'un clip</div>
+            <div class="seg" id="clipLenSeg"><button data-v="15">15 s</button><button data-v="30">30 s</button><button data-v="60">1 min</button><button data-v="120">2 min</button></div>
+            <div class="label">Ce qui est filmé</div>
+            <div class="seg two" id="clipSrcSeg"><button data-v="screen">Tout l'écran (le jeu)</button><button data-v="hush">La fenêtre Hush</button></div>
+            <div class="row"><span>Inclure le son du PC (voix Discord, musique, jeu)</span><button class="switch" id="clipAudio" role="switch" aria-label="Inclure le son du PC dans les clips"></button></div>
+            <div class="row"><span>F9 (même en jeu) ou le bouton ⏺</span><button class="ghost" id="openClips">Ouvrir le dossier</button></div>
+            <p class="hint">Comme Medal : Hush garde en mémoire les dernières secondes, et F9 les enregistre en clip dans Vidéos\Hush. Rien n'est écrit sur le disque tant que tu n'appuies pas.</p>
+          </div>
+        </div>
+
+        <!-- ——— Fenêtre : arrière-plan, premier plan, performances ——— -->
+        <div class="tab-panel" data-tab="window" role="tabpanel">
+          <h4 class="sec">En arrière-plan</h4>
+          <div class="group">
+            <div class="row"><span>Garder Hush en fond quand je ferme la fenêtre</span><button class="switch" id="bgKeep" role="switch" aria-label="Garder Hush en fond quand je ferme la fenêtre"></button></div>
+            <div class="row" id="bgAutoRow"><span>Lancer Hush au démarrage de l'ordinateur</span><button class="switch" id="bgAuto" role="switch" aria-label="Lancer Hush au démarrage de l'ordinateur"></button></div>
+            <div class="row"><span>Ne jamais ralentir derrière un jeu en plein écran</span><button class="switch" id="bgSpeed" role="switch" aria-label="Ne jamais ralentir derrière un jeu en plein écran"></button></div>
+            <p class="hint">En fond, Hush reste dans la zone de notification, près de l'horloge : l'overlay, le bot et tes amis restent actifs. Clic sur l'icône pour rouvrir Hush, clic droit pour l'overlay ou pour quitter. Au démarrage de l'ordinateur, Hush s'ouvre caché, et l'overlay revient s'il était ouvert.</p>
           </div>
           <h4 class="sec">Overlay et fenêtre</h4>
           <div class="group">
@@ -486,7 +623,6 @@
             <div class="row"><span>Toujours au premier plan</span><button class="switch" id="setPin" role="switch" aria-label="Toujours au premier plan"></button></div>
             <div class="row"><span>Plein écran (F11)</span><button class="ghost" id="setFull">Basculer</button></div>
             <div class="row"><span>Cacher l'interface quand la souris ne bouge plus</span><button class="switch" id="autoHide" role="switch" aria-label="Cacher l'interface quand la souris ne bouge plus"></button></div>
-            <div class="row" title="Désactivé : le menu grossit et rapetisse avec le zoom, comme le reste"><span>Menu clic droit toujours à la même taille, même zoomé</span><button class="switch" id="menuFixed" role="switch" aria-label="Menu clic droit toujours à la même taille"></button></div>
           </div>
           <h4 class="sec">Performances</h4>
           <div class="group">
@@ -506,12 +642,29 @@
           </div>
         </div>
 
+        <!-- ——— Bouton « Hush » posé sur la fenêtre de Discord (Windows) ——— -->
+        <div class="tab-panel" data-tab="dcbtn" role="tabpanel">
+          <h4 class="sec">Bouton Discord</h4>
+          <div class="group">
+            <div class="row" id="discordBtnRow"><span>Bouton « Hush » sur la fenêtre de Discord</span><button class="switch" id="discordBtn" role="switch" aria-label="Bouton Hush sur la fenêtre de Discord"></button></div>
+            <div id="dcStyleBox">
+              <div class="dc-prev-bar"><span class="dc-prev-title">Discord</span><span id="dcPrev" class="dc-prev"><i></i><b>Hush</b></span></div>
+              <div class="label"><span>Forme</span></div>
+              <div class="seg" id="dcShape"><button data-v="pill">Pilule</button><button data-v="soft">Arrondi</button><button data-v="round">Rond</button><button data-v="outline">Contour</button></div>
+              <div class="row"><label for="dcC1">Couleur 1 du dégradé</label><input type="color" id="dcC1"></div>
+              <div class="row"><label for="dcC2">Couleur 2 du dégradé</label><input type="color" id="dcC2"></div>
+              <div class="row"><span>Couleurs de base</span><button class="ghost" id="dcReset" type="button">Rétablir</button></div>
+            </div>
+            <p class="hint">Le bouton se pose sur la barre du haut de Discord : un clic t'amène sur Hush. Fais-le glisser pour le déplacer le long de la barre.</p>
+          </div>
+        </div>
+
         <!-- ——— Overlay en jeu : toujours au premier plan, la souris passe à travers ——— -->
         <div class="tab-panel" data-tab="overlay" role="tabpanel">
           <h4 class="sec">Overlay en jeu</h4>
           <div class="group">
             <div class="row"><span>Overlay</span><button class="ghost" id="setMini">Ouvrir</button></div>
-            <div class="row" id="ovEditRow" hidden><span>Place et taille</span><button class="ghost" id="ovEdit">Déplacer</button></div>
+            <div id="ovEditRow" hidden><button class="hush-drop ov-free" id="ovEdit" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18M3 12h18M12 3l-3 3M12 3l3 3M12 21l-3-3M12 21l3-3M3 12l3-3M3 12l3 3M21 12l-3-3M21 12l-3 3"/></svg><span><b>Déplacement libre</b><small>Fais glisser l'overlay où tu veux, et change sa taille à la molette</small></span></button></div>
             <p class="hint" id="ovEditHint" hidden>Fais glisser l'overlay où tu veux, même sur un autre écran, et change sa taille avec la molette. Échap, clic droit ou « Terminé » pour finir.</p>
             <p class="hint">Toujours au premier plan, et la souris passe à travers : il ne gêne jamais quand tu joues. Ctrl+Maj+H l'affiche ou le cache, même en jeu. Un jeu en plein écran exclusif le recouvre : mets le jeu en « fenêtré sans bordure ».</p>
           </div>
@@ -541,12 +694,12 @@
           <h4 class="sec">Affichage</h4>
           <div class="group">
             <div class="label">Disposition</div>
-            <div class="seg two" id="ovLayout"><button data-v="column">Colonne</button><button data-v="strip">Bande</button></div>
+            <div class="seg two" id="ovLayout"><button data-v="column">Vertical</button><button data-v="strip">Horizontal</button></div>
             <div class="label">Anneau</div>
-            <div class="seg" id="ovRing"><button data-v="same">Comme Hush</button><button data-v="aura">Aura</button><button data-v="wave">Vagues</button><button data-v="flame">Flammes</button><button data-v="gradient">Dégradé</button><button data-v="solid">Plein</button></div>
+            <div class="seg" id="ovRing"><button data-v="same">Comme Hush</button><button data-v="aura">Spaghetti</button><button data-v="wave">Ondes</button><button data-v="gradient">Dégradé</button><button data-v="solid">Plein</button></div>
             <div class="row"><span>Pseudos</span><button class="switch" id="ovNames" role="switch" aria-label="Pseudos dans l'overlay"></button></div>
             <div class="row"><span>Animation selon la voix</span><button class="switch" id="ovAnim" role="switch" aria-label="Animation des avatars dans l'overlay"></button></div>
-            <div class="row"><span>Seulement ceux qui parlent</span><button class="switch" id="ovOnlyTalk" role="switch" aria-label="Seulement ceux qui parlent"></button></div>
+            <div class="row"><span>Affiché seulement quand un membre parle</span><button class="switch" id="ovOnlyTalk" role="switch" aria-label="Seulement ceux qui parlent"></button></div>
             <div class="row"><span>Cacher les membres muets</span><button class="switch" id="ovHideMuted" role="switch" aria-label="Cacher les membres muets dans l'overlay"></button></div>
             <div class="label"><label for="ovOpacity">Opacité</label><output id="ovOpacityOut"></output></div>
             <input type="range" id="ovOpacity" min="0.2" max="1" step="0.05">
@@ -558,6 +711,11 @@
           <h4 class="sec">Langue</h4>
           <div class="group">
             <div class="seg" id="langSeg" style="grid-template-columns:repeat(3,1fr)"><button data-l="auto">Auto</button><button data-l="fr">Français</button><button data-l="en">English</button></div>
+          </div>
+          <h4 class="sec">Discord</h4>
+          <div class="group">
+            <div class="row"><span>Afficher Hush sur mon profil Discord</span><button class="switch" id="richPresence" role="switch" aria-label="Rich Presence : afficher Hush sur mon profil Discord"></button></div>
+            <p class="hint">Rich Presence : ton profil Discord montre que tu es sur Hush, le salon où tu es et depuis combien de temps. Discord doit être ouvert sur ce PC.</p>
           </div>
           <h4 class="sec">Vie privée</h4>
           <div class="group">
@@ -600,6 +758,7 @@
 <script src="rings.js"></script>
 <script src="music.js"></script>
 <script src="lens.js"></script>
+<script src="sfx.js"></script>
 <script src="app.js"></script>
 <script src="profiles.js"></script>
 <script src="usermenu.js"></script>
