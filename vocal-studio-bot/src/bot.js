@@ -114,6 +114,9 @@ class StudioBot extends EventEmitter {
           name: m.displayName,
           avatar: m.displayAvatarURL({ size: 256, extension: "png", forceStatic: true }),
           avatarAnim: hash && hash.startsWith("a_") ? m.displayAvatarURL({ size: 256, extension: "gif" }) : null,
+          // Photo de profil de serveur : on envoie aussi celle de base, Hush laisse choisir pour chaque personne
+          avatarUser: m.avatar ? m.user.displayAvatarURL({ size: 256, extension: "png", forceStatic: true }) : undefined,
+          avatarUserAnim: m.avatar && m.user.avatar && m.user.avatar.startsWith("a_") ? m.user.displayAvatarURL({ size: 256, extension: "gif" }) : undefined,
           muted: !!(m.voice.selfMute || m.voice.serverMute || m.voice.suppress),
           deaf: !!(m.voice.selfDeaf || m.voice.serverDeaf),
           video: !!m.voice.selfVideo,

@@ -200,6 +200,16 @@ function renderUserMenu(m) {
     vol.append(lab, range);
     el.appendChild(vol);
   }
+  // Seulement si la personne a une photo propre à ce serveur (le bot envoie alors aussi celle de base)
+  if (m.avatarUser) el.appendChild(umItem("Photo de profil de base", {
+    check: S.avBase.includes(id),
+    title: "Coché : sa photo de profil Discord de base. Décoché : sa photo de ce serveur",
+    onClick: () => {
+      S.avBase = S.avBase.includes(id) ? S.avBase.filter((x) => x !== id) : [...S.avBase, id];
+      save(); closeUserMenu();
+      window.studio.voice.state().then((s) => { if (!sandbox && !S.demo) onVoiceState(s); }).catch(() => {});
+    },
+  }));
   el.appendChild(umItem("Masquer dans Hush", {
     check: S.hiddenUsers.includes(id),
     onClick: () => {
