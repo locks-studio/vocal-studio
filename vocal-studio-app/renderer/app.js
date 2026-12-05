@@ -85,9 +85,10 @@ normS();
 const lvlOf = (m) => (typeof m.level === "number" ? Math.min(1, m.level * (S.userGain[m.id] ?? 1)) : m.level);
 const heard = (m) => !!(m && m.speaking && !(typeof m.level === "number" && lvlOf(m) < S.voiceMin));
 const save = () => {
-  if (MINI) return; // la mini-fenêtre lit les réglages, elle ne les écrit pas
+  if (MINI || window.__hushRestoring) return; // la mini-fenêtre lit les réglages, elle ne les écrit pas (ni pendant une restauration)
   try { localStorage.setItem("vocal-studio", JSON.stringify(S)); }
   catch { console.warn("Réglages non enregistrés (image trop lourde ?)"); }
+  if (typeof Backup !== "undefined") Backup.changed(); // sauvegarde du compte, 5 s plus tard
 };
 
 /* ——— État de l'appel (vient de Discord, ou de la démo) ——— */
