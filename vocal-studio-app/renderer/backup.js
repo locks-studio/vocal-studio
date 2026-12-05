@@ -8,7 +8,11 @@ const Backup = (() => {
   const LOCAL_KEYS = ["camDevice", "demo", "tab"]; // propres à ce PC : jamais envoyés, jamais remplacés
   const meta = (() => { try { return { checked: [], ...JSON.parse(localStorage.getItem(META_KEY) || "{}") }; } catch { return { checked: [] }; } })();
   const saveMeta = () => { try { localStorage.setItem(META_KEY, JSON.stringify(meta)); } catch {} };
-  let id = null, linked = null, error = null, dirty = false, timer = null, busy = false;
+  let id = null, linked = null, error = null, dirty = false, timer = null, busy = false, lastPush = 0;
+  // Envois automatiques : au plus un toutes les 3 minutes (le serveur en accepte 30 par heure). La fermeture et
+  // « Sauvegarder maintenant » passent toujours, pour ne jamais perdre les derniers réglages.
+  const GAP = 180_000;
+  const later = (ms) => { clearTimeout(timer); timer = setTimeout(() => push(), ms); };
 
   const read = (k) => { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch { return null; } };
   const strip = (s) => {
@@ -54,10 +58,12 @@ const Backup = (() => {
     window.studio.win.reload(); // location.reload est bloqué par la protection will-navigate de la fenêtre
   }
 
-  async function push() {
+  async function push(force = false) {
     clearTimeout(timer);
-    if (!id || !meta.checked.includes(id) || busy || window.__hushRestoring) return;
-    busy = true; dirty = false;
+    if (!id || !meta.checked.includes(id) || window.__hushRestoring) return;
+    if (busy) return later(5000);
+    if (!force && Date.now() - lastPush < GAP) return later(lastPush + GAP - Date.now());
+    busy = true; dirty = false; lastPush = Date.now();
     const r = await window.studio.backup.push(bundle(), id);
     busy = false;
     if (r.unlinked) { linked = false; id = null; }
@@ -71,8 +77,7 @@ const Backup = (() => {
   function changed() {
     if (MINI || window.__hushRestoring) return;
     dirty = true;
-    clearTimeout(timer);
-    timer = setTimeout(push, 5000);
+    later(Math.max(5000, lastPush + GAP - Date.now()));
   }
 
   // Petite fenêtre « Récupérer ta sauvegarde ? » quand ce PC a déjà ses propres réglages
@@ -110,7 +115,7 @@ const Backup = (() => {
     }
     if (r.at && !meta.at) { meta.at = r.at; saveMeta(); }
     render();
-    if (dirty) push();
+    if (dirty) push(true);
   }
 
   // Bloc « Sauvegarde » de Paramètres › Compte
@@ -125,7 +130,7 @@ const Backup = (() => {
   }
 
   if (!MINI) {
-    $("#backupNow").onclick = async () => { const r = await push(); showToast(!r ? "Lie ton compte au bot Hush pour sauvegarder tes réglages et les retrouver sur un autre PC." : r.error || "Sauvegarde envoyée."); };
+    $("#backupNow").onclick = async () => { const r = await push(true); showToast(!r ? "Lie ton compte au bot Hush pour sauvegarder tes réglages et les retrouver sur un autre PC." : r.error || "Sauvegarde envoyée."); };
     $("#backupDelete").onclick = async (e) => {
       const b = e.currentTarget;
       if (!b.dataset.sure) { b.dataset.sure = "1"; showToast("Clique encore pour supprimer ta sauvegarde. C'est définitif."); setTimeout(() => delete b.dataset.sure, 5000); return; }
@@ -136,7 +141,7 @@ const Backup = (() => {
       render();
     };
     window.studio.backup.onRecheck(check);
-    addEventListener("beforeunload", () => { if (dirty) push(); });
+    addEventListener("beforeunload", () => { if (dirty) push(true); });
     if (meta.restored) { meta.restored = false; saveMeta(); setTimeout(() => showToast("Sauvegarde récupérée."), 800); }
     render();
     setTimeout(check, 1500);
