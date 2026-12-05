@@ -11,7 +11,7 @@ assert.equal(decide({ remote: { at: 1 }, fresh: false }), "ask", "PC déjà rég
 
 (async () => {
   const ID = "123456789012345678", TOKEN = "s".repeat(43);
-  let stored = null;
+  let stored = null, lastAccount = null;
   const srv = http.createServer((req, res) => {
     const ok = req.headers.authorization === "Bearer " + TOKEN;
     if (!ok) return res.writeHead(401).end();
@@ -19,6 +19,8 @@ assert.equal(decide({ remote: { at: 1 }, fresh: false }), "ask", "PC déjà rég
     if (req.url !== "/backup") return res.writeHead(404).end();
     if (req.method === "GET") return stored ? res.writeHead(200).end(JSON.stringify(stored)) : res.writeHead(404).end();
     if (req.method === "DELETE") { stored = null; return res.writeHead(204).end(); }
+    lastAccount = req.headers["x-hush-account"] || null;
+    if (lastAccount && lastAccount !== ID) { req.resume(); return res.writeHead(409).end(JSON.stringify({ error: "Autre compte." })); }
     let raw = ""; req.on("data", (d) => (raw += d)); req.on("end", () => {
       const { data } = JSON.parse(raw);
       if (JSON.stringify(data).length > 500) return res.writeHead(413).end(JSON.stringify({ error: "Sauvegarde trop lourde : 10 Mo au plus." }));
@@ -32,19 +34,22 @@ assert.equal(decide({ remote: { at: 1 }, fresh: false }), "ask", "PC déjà rég
 
   // Pas encore de sauvegarde : on envoie celle du PC
   assert.deepStrictEqual(await c.check(false), { id: ID, action: "upload" });
-  assert.deepStrictEqual(await c.push({ v: 1, lang: "fr" }), { at: 42 });
+  assert.deepStrictEqual(await c.push({ v: 1, lang: "fr" }, ID), { at: 42 });
+  assert.equal(lastAccount, ID, "le compte attendu part avec l'envoi");
+  // Autre compte connecté entre-temps : le serveur refuse, Hush doit refaire la vérification
+  assert.deepStrictEqual(await c.push({ v: 1 }, "999999999999999999"), { recheck: true });
   // Sauvegarde présente : PC vierge → restaurer (avec le contenu), PC réglé → demander (avec la date)
   assert.deepStrictEqual(await c.check(true), { id: ID, action: "restore", at: 42, data: { v: 1, lang: "fr" } });
   assert.deepStrictEqual(await c.check(false), { id: ID, action: "ask", at: 42, data: { v: 1, lang: "fr" } });
   // Trop lourd : l'erreur du serveur revient telle quelle
-  assert.deepStrictEqual(await c.push({ x: "y".repeat(600) }), { error: "Sauvegarde trop lourde : 10 Mo au plus." });
+  assert.deepStrictEqual(await c.push({ x: "y".repeat(600) }, ID), { error: "Sauvegarde trop lourde : 10 Mo au plus." });
   // Suppression
   assert.deepStrictEqual(await c.remove(), { ok: true });
   assert.equal((await c.check(false)).action, "upload");
   // Pas lié au bot : rien n'est envoyé
   token = null;
   assert.deepStrictEqual(await c.check(true), { unlinked: true });
-  assert.deepStrictEqual(await c.push({ v: 1 }), { unlinked: true });
+  assert.deepStrictEqual(await c.push({ v: 1 }, ID), { unlinked: true });
   // Session refusée : comme pas lié
   token = "z".repeat(43);
   assert.deepStrictEqual(await c.check(true), { unlinked: true });
@@ -53,6 +58,6 @@ assert.equal(decide({ remote: { at: 1 }, fresh: false }), "ask", "PC déjà rég
   srv.close();
   await new Promise((ok) => setTimeout(ok, 50));
   assert.ok((await c.check(true)).error, "serveur éteint (check)");
-  assert.ok((await c.push({ v: 1 })).error, "serveur éteint (push)");
+  assert.ok((await c.push({ v: 1 }, ID)).error, "serveur éteint (push)");
   console.log("backup (Hush) : OK");
 })().catch((e) => { console.error(e); process.exit(1); });

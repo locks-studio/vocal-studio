@@ -36,6 +36,7 @@ const Backup = (() => {
   }
 
   // Remplace les réglages de ce PC par la sauvegarde (en gardant ce qui est propre au PC), puis recharge la fenêtre
+  // (le compte est marqué vérifié avant : au rechargement, plus rien n'est demandé)
   function apply(data) {
     if (!data || typeof data !== "object") return;
     window.__hushRestoring = true; // save() et les profils n'écrivent plus rien jusqu'au rechargement
@@ -50,16 +51,17 @@ const Backup = (() => {
     meta.checked = [...new Set([...meta.checked, id])];
     meta.restored = true;
     saveMeta();
-    location.reload();
+    window.studio.win.reload(); // location.reload est bloqué par la protection will-navigate de la fenêtre
   }
 
   async function push() {
     clearTimeout(timer);
     if (!id || !meta.checked.includes(id) || busy || window.__hushRestoring) return;
     busy = true; dirty = false;
-    const r = await window.studio.backup.push(bundle());
+    const r = await window.studio.backup.push(bundle(), id);
     busy = false;
     if (r.unlinked) { linked = false; id = null; }
+    else if (r.recheck) { id = null; dirty = true; check(); } // un autre compte est connecté : on vérifie avant tout envoi
     else if (r.error) { error = r.error; dirty = true; }
     else { error = null; meta.at = r.at; saveMeta(); }
     render();

@@ -70,6 +70,11 @@ const { handleBackup } = require("../src/backups.js");
   assert.equal(big.status, 413);
   assert.match((await big.json()).error, /10 Mo au plus/);
   assert.equal((await call("PUT", null)).status, 400, "corps vide");
+  // Envoi prévu pour un autre compte (on a changé de compte entre-temps) : refusé, rien n'est écrasé
+  const other = await call("PUT", { data: { autre: true } }, { ...auth, "X-Hush-Account": "999999999999999999" });
+  assert.equal(other.status, 409);
+  assert.deepStrictEqual((await (await call("GET")).json()).data, data, "sauvegarde intacte");
+  assert.equal((await call("PUT", { data }, { ...auth, "X-Hush-Account": A })).status, 200, "bon compte : accepté");
   assert.equal((await call("DELETE")).status, 204);
   assert.equal((await call("GET")).status, 404, "supprimée");
   assert.equal((await call("POST", { data })).status, 405);

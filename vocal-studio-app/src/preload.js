@@ -90,7 +90,7 @@ contextBridge.exposeInMainWorld("studio", {
   // Sauvegarde du compte sur le serveur du bot
   backup: {
     check: (fresh) => ipcRenderer.invoke("backup:check", fresh),
-    push: (data) => ipcRenderer.invoke("backup:push", data),
+    push: (data, account) => ipcRenderer.invoke("backup:push", data, account),
     remove: () => ipcRenderer.invoke("backup:delete"),
     onRecheck: (fn) => ipcRenderer.on("backup:recheck", () => fn()),
   },

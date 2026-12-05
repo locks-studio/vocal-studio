@@ -750,7 +750,7 @@ ipcMain.handle("account:delete", async () => {
 // Sauvegarde du compte (réglages, préréglages, favoris…) sur le serveur du bot, pour tout retrouver sur un autre PC
 const backupClient = new BackupClient(() => botStore.getServer(), () => botStore.getToken());
 ipcMain.handle("backup:check", (_e, fresh) => backupClient.check(!!fresh));
-ipcMain.handle("backup:push", (_e, data) => (data && typeof data === "object" ? backupClient.push(data) : { error: "Sauvegarde vide." }));
+ipcMain.handle("backup:push", (_e, data, account) => (data && typeof data === "object" && /^\d{5,25}$/.test(String(account)) ? backupClient.push(data, String(account)) : { error: "Sauvegarde vide." }));
 ipcMain.handle("backup:delete", () => backupClient.remove());
 ipcMain.handle("voice:home", () => (botLink.ws ? botLink.home().catch(() => null) : null));
 ipcMain.handle("voice:hasHush", (_e, ids) => (botLink.ws && Array.isArray(ids) ? botLink.hasHush(ids.filter((x) => /^\d{5,25}$/.test(String(x))).slice(0, 100)).catch(() => null) : null));

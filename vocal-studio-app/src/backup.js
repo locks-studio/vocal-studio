@@ -19,8 +19,9 @@ class BackupClient {
     if (!token) return { unlinked: true };
     try {
       const r = await fetch((this.getServer() || "").replace(/\/$/, "") + path, {
-        ...opts,
-        headers: { Authorization: `Bearer ${token}`, ...(opts.body ? { "Content-Type": "application/json" } : {}) },
+        method: opts.method,
+        body: opts.body,
+        headers: { Authorization: `Bearer ${token}`, ...(opts.body ? { "Content-Type": "application/json" } : {}), ...(opts.account ? { "X-Hush-Account": String(opts.account) } : {}) },
         signal: AbortSignal.timeout(30_000),
       });
       if (r.status === 401) return { unlinked: true };
@@ -46,9 +47,11 @@ class BackupClient {
     return { id, action: decide({ remote: b.body, fresh }), at: b.body.at, data: b.body.data };
   }
 
-  async push(data) {
-    const r = await this.call("/backup", { method: "PUT", body: JSON.stringify({ data }) });
+  // account : l'identifiant Discord vérifié par la fenêtre. Un autre compte connecté entre-temps → { recheck: true }
+  async push(data, account) {
+    const r = await this.call("/backup", { method: "PUT", body: JSON.stringify({ data }), account });
     if (!r.status) return r;
+    if (r.status === 409) return { recheck: true };
     if (r.status === 200 && r.body) return { at: r.body.at };
     return { error: (r.body && r.body.error) || "Sauvegarde refusée par le serveur." };
   }

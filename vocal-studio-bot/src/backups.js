@@ -56,6 +56,9 @@ function handleBackup(req, res, backups, session) {
     if (req.method === "DELETE") { req.resume(); backups.remove(id); return send(204); }
   } catch (e) { return send(400, { error: e.message }); }
   if (req.method !== "PUT") { req.resume(); return send(405); }
+  // Hush dit pour quel compte il envoie : si un autre compte est connecté entre-temps, on refuse au lieu d'écraser
+  const expected = req.headers["x-hush-account"];
+  if (expected && expected !== id) { req.resume(); return send(409, { error: "La sauvegarde était prévue pour un autre compte." }); }
   // Corps coupé un peu au-delà de la taille permise : personne ne remplit la mémoire du serveur
   const limit = backups.maxBytes + 64 * 1024;
   const parts = []; let size = 0, over = false;
