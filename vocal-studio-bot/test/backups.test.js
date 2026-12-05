@@ -42,3 +42,39 @@ assert.deepStrictEqual(new Backups(dir).get(A).data, data);
 
 fs.rmSync(dir, { recursive: true, force: true });
 console.log("backups : OK");
+
+// Routes HTTP : GET / PUT / DELETE /backup, avec la session de la personne
+const http = require("http");
+const { handleBackup } = require("../src/backups.js");
+(async () => {
+  const dir2 = path.join(os.tmpdir(), "backups-http-" + process.pid);
+  const bk = new Backups(dir2, { maxBytes: 5000 });
+  const sessions = { ["t".repeat(43)]: { id: A } };
+  const srv = http.createServer((req, res) => {
+    const m = /^Bearer (\S+)$/.exec(req.headers.authorization || "");
+    handleBackup(req, res, bk, m && sessions[m[1]]);
+  });
+  await new Promise((ok) => srv.listen(0, "127.0.0.1", ok));
+  const url = `http://127.0.0.1:${srv.address().port}/backup`;
+  const auth = { Authorization: "Bearer " + "t".repeat(43) };
+  const call = (method, body, headers = auth) => fetch(url, { method, headers, body: body && JSON.stringify(body) });
+
+  assert.equal((await call("GET", null, {})).status, 401, "sans session");
+  assert.equal((await call("GET")).status, 404, "pas encore de sauvegarde");
+  const put = await call("PUT", { data });
+  assert.equal(put.status, 200);
+  const at = (await put.json()).at;
+  const got = await (await call("GET")).json();
+  assert.deepStrictEqual(got, { at, data });
+  const big = await call("PUT", { data: { x: "y".repeat(6000) } });
+  assert.equal(big.status, 413);
+  assert.match((await big.json()).error, /10 Mo au plus/);
+  assert.equal((await call("PUT", null)).status, 400, "corps vide");
+  assert.equal((await call("DELETE")).status, 204);
+  assert.equal((await call("GET")).status, 404, "supprimée");
+  assert.equal((await call("POST", { data })).status, 405);
+
+  srv.close();
+  fs.rmSync(dir2, { recursive: true, force: true });
+  console.log("backups http : OK");
+})().catch((e) => { console.error(e); process.exit(1); });
