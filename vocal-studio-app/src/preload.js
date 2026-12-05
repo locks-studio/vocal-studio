@@ -87,6 +87,13 @@ contextBridge.exposeInMainWorld("studio", {
     copy: () => ipcRenderer.invoke("report:copy"),
   },
   admin: (op, arg) => ipcRenderer.invoke("admin:op", op, arg),
+  // Sauvegarde du compte sur le serveur du bot
+  backup: {
+    check: (fresh) => ipcRenderer.invoke("backup:check", fresh),
+    push: (data, account) => ipcRenderer.invoke("backup:push", data, account),
+    remove: () => ipcRenderer.invoke("backup:delete"),
+    onRecheck: (fn) => ipcRenderer.on("backup:recheck", () => fn()),
+  },
   account: {
     remove: () => ipcRenderer.invoke("account:delete"),
     privacy: () => ipcRenderer.invoke("open:privacy"),

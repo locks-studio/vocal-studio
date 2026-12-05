@@ -720,7 +720,7 @@
           <h4 class="sec">Vie privée</h4>
           <div class="group">
             <div class="row" style="justify-content:flex-start;flex-wrap:wrap"><button class="ghost" id="privacyOpen">Politique de confidentialité</button><button class="ghost" id="deleteData">Supprimer mes données</button></div>
-            <p class="hint">Efface ton compte Hush : classement, amis, demandes et connexion au serveur. Tes réglages restent sur ce PC.</p>
+            <p class="hint">Efface ton compte Hush : classement, amis, demandes, sauvegarde et connexion au serveur. Tes réglages restent sur ce PC.</p>
           </div>
           <h4 class="sec">Aide</h4>
           <div class="group">
@@ -737,6 +737,12 @@
               <button class="ghost" id="logoutBtn">Se déconnecter</button>
               <button class="ghost" id="demoToggle">Mode démo</button>
             </div>
+          </div>
+          <h4 class="sec">Sauvegarde</h4>
+          <div class="group">
+            <p class="account-info" id="backupInfo"></p>
+            <div class="row" style="justify-content:flex-start;flex-wrap:wrap"><button class="ghost" id="backupNow">Sauvegarder maintenant</button><button class="ghost" id="backupDelete">Supprimer ma sauvegarde</button></div>
+            <p class="hint">Tes réglages, préréglages, profils, favoris et ton historique sont sauvegardés sur ton compte : tu les retrouves en te connectant sur un autre PC.</p>
           </div>
           <h4 class="sec">Profils</h4>
           <div class="group">
@@ -761,6 +767,7 @@
 <script src="sfx.js"></script>
 <script src="app.js"></script>
 <script src="profiles.js"></script>
+<script src="backup.js"></script>
 <script src="usermenu.js"></script>
 <script src="capture.js"></script>
 <script src="rtc.js"></script>

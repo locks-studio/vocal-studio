@@ -31,6 +31,9 @@ const SESSIONS_FILE = path.join(process.env.DATA_DIR || path.join(__dirname, "..
 const { Friends } = require("./friends");
 const { Reports } = require("./reports");
 const reports = new Reports(path.join(process.env.DATA_DIR || path.join(__dirname, ".."), "reports.json"));
+// Sauvegarde de Hush par compte (réglages, préréglages, favoris…) pour tout retrouver sur un autre PC
+const { Backups, handleBackup } = require("./backups");
+const backups = new Backups(path.join(process.env.DATA_DIR || path.join(__dirname, ".."), "backups"));
 const STARTED = Date.now();
 let reportHits = [];
 // Administrateurs en plus du propriétaire : ADMIN_IDS (.env) et admins.json (liste d'identifiants Discord, hors GitHub)
@@ -222,6 +225,9 @@ const server = http.createServer((req, res) => {
       try { const data = await bot.chatSend(s.id, text, [{ attachment: Buffer.concat(parts), name }]); res.writeHead(200).end(JSON.stringify({ data })); }
       catch (e) { res.writeHead(400).end(JSON.stringify({ error: e.message })); }
     });
+  } else if (url.pathname === "/backup") {
+    const m = /^Bearer (\S{10,200})$/.exec(req.headers.authorization || "");
+    handleBackup(req, res, backups, m && sessionOf(m[1]));
   } else if (url.pathname === "/auth/poll") {
     const p = pending.get(url.searchParams.get("state"));
     res.writeHead(p ? 200 : 404, { "Content-Type": "application/json" });
@@ -419,11 +425,12 @@ wss.on("connection", (ws, req) => {
         } catch (e) { ws.send(JSON.stringify({ type: "mod-result", rid: msg.rid, ok: false, error: e.message })); }
       }
       else if (msg.type === "friends" && msg.op === "delete") {
-        // « Supprimer mes données » : compte, classement, amis et toutes les sessions de cette personne
+        // « Supprimer mes données » : compte, classement, amis, sauvegarde et toutes les sessions de cette personne
         const id = c.user.id;
         friends.removeUser(id);
         delete usage[id];
         saveUsage();
+        try { backups.remove(id); } catch {}
         for (const [t, s] of Object.entries(sessions)) if (s.id === id) delete sessions[t];
         saveSessions();
         ws.send(JSON.stringify({ type: "mod-result", rid: msg.rid, ok: true, data: true }));

@@ -2149,3 +2149,8 @@ body #cursorSeg button[aria-pressed="true"] small{color:#1a1026!important}
 /* Écran de connexion plus haut que la fenêtre (assistant « Ma propre appli ») : il défile, sans couper le haut */
 .screen{overflow-y:auto;align-items:safe center;overscroll-behavior:contain}
 #screenCard:has(.myapp){margin-bottom:96px}
+
+/* Sauvegarde du compte : « Récupérer ta sauvegarde ? » */
+.backup-ask{position:fixed;left:50%;bottom:32px;transform:translateX(-50%);z-index:9999;max-width:min(440px,calc(100vw - 32px));padding:18px 20px;border-radius:18px;display:flex;flex-direction:column;gap:8px;color:var(--on-ui,#fff)}
+.backup-ask p{margin:0;opacity:.8;font-size:13px;line-height:1.4}
+.backup-ask div{display:flex;gap:8px;justify-content:flex-end;margin-top:4px}

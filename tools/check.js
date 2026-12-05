@@ -71,7 +71,7 @@ for (const f of spawnSync("git", ["ls-files"], { cwd: ROOT, encoding: "utf8" }).
   const p = path.join(ROOT, f);
   if (!fs.existsSync(p) || fs.statSync(p).size > 2e6 || /\.(png|ico|icns|jpg)$/.test(f)) continue;
   if (SECRET.test(fs.readFileSync(p, "utf8"))) fail(`${f} semble contenir un secret`);
-  if (/(^|\/)(\.env|sessions\.json|friends\.json|usage\.json|reports\.json)$/.test(f)) fail(`${f} ne doit pas être dans l'historique`);
+  if (/(^|\/)(\.env|sessions\.json|friends\.json|usage\.json|reports\.json)$/.test(f) || /(^|\/)backups\/.*\.json$/.test(f)) fail(`${f} ne doit pas être dans l'historique`);
 }
 
 // 7. Les deux copies du dictionnaire sont identiques
@@ -79,7 +79,7 @@ if (fs.readFileSync(path.join(ROOT, "vocal-studio-app/renderer/i18n.js"), "utf8"
 done++;
 
 // 7 bis. Tests des modules
-for (const t of [...walk(path.join(ROOT, "vocal-studio-bot/test"), (p) => p.endsWith(".test.js")), ...walk(path.join(ROOT, "launcher/test"), (p) => p.endsWith(".test.js")), ...walk(path.join(ROOT, "hush-studio/test"), (p) => p.endsWith(".test.js"))]) {
+for (const t of [...walk(path.join(ROOT, "vocal-studio-bot/test"), (p) => p.endsWith(".test.js")), ...walk(path.join(ROOT, "launcher/test"), (p) => p.endsWith(".test.js")), ...walk(path.join(ROOT, "hush-studio/test"), (p) => p.endsWith(".test.js")), ...walk(path.join(ROOT, "vocal-studio-app/test"), (p) => p.endsWith(".test.js"))]) {
   const r = spawnSync(process.execPath, [t], { encoding: "utf8" });
   if (r.status !== 0) fail(`${rel(t)} : ${(r.stderr || r.stdout).trim().split("\n").slice(0, 6).join(" | ")}`);
   done++;

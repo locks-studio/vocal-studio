@@ -125,6 +125,8 @@ function readProfiles() {
   return { active: "Principal", list: { Principal: null } };
 }
 function writeProfiles(p) {
+  if (window.__hushRestoring) return; // une sauvegarde du compte est en train de remplacer les profils
+  if (typeof Backup !== "undefined") Backup.changed();
   try { localStorage.setItem(PROFILES_KEY, JSON.stringify(p)); }
   catch { showToast("Profils non enregistrés (image de fond trop lourde ?)"); }
 }
