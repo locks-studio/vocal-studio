@@ -22,7 +22,7 @@
   },
   "dependencies": {
     "music-metadata": "^12.5.0",
-    "ws": "^8.22.0"
+    "ws": "^8.23.0"
   },
   "author": "Locks",
   "build": {
