@@ -71,7 +71,7 @@ for (const f of spawnSync("git", ["ls-files"], { cwd: ROOT, encoding: "utf8" }).
   const p = path.join(ROOT, f);
   if (!fs.existsSync(p) || fs.statSync(p).size > 2e6 || /\.(png|ico|icns|jpg)$/.test(f)) continue;
   if (SECRET.test(fs.readFileSync(p, "utf8"))) fail(`${f} semble contenir un secret`);
-  if (/(^|\/)(\.env|sessions\.json|friends\.json|usage\.json|reports\.json)$/.test(f)) fail(`${f} ne doit pas être dans l'historique`);
+  if (/(^|\/)(\.env|sessions\.json|friends\.json|usage\.json|reports\.json)$/.test(f) || /(^|\/)backups\/.*\.json$/.test(f)) fail(`${f} ne doit pas être dans l'historique`);
 }
 
 // 7. Les deux copies du dictionnaire sont identiques

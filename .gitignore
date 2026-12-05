@@ -9,6 +9,7 @@ usage.json
 friends.json
 reports.json
 roles.json
+backups/
 
 # Identifiants FTP de publication (launcher/tools/publish-ftp.js)
 ftp.env

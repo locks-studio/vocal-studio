@@ -46,4 +46,29 @@ class Backups {
   }
 }
 
-module.exports = { Backups };
+// Routes /backup du serveur : session = la session Hush vérifiée (sessionOf), ou null
+function handleBackup(req, res, backups, session) {
+  const send = (code, body) => { res.writeHead(code, body ? { "Content-Type": "application/json" } : {}); res.end(body ? JSON.stringify(body) : undefined); };
+  if (!session || !session.id) { req.resume(); return send(401); }
+  const id = String(session.id);
+  try {
+    if (req.method === "GET") { req.resume(); const b = backups.get(id); return b ? send(200, b) : send(404); }
+    if (req.method === "DELETE") { req.resume(); backups.remove(id); return send(204); }
+  } catch (e) { return send(400, { error: e.message }); }
+  if (req.method !== "PUT") { req.resume(); return send(405); }
+  // Corps coupé un peu au-delà de la taille permise : personne ne remplit la mémoire du serveur
+  const limit = backups.maxBytes + 64 * 1024;
+  const parts = []; let size = 0, over = false;
+  req.on("data", (d) => { size += d.length; if (size > limit) { over = true; req.destroy(); } else parts.push(d); });
+  req.on("end", () => {
+    if (over) return send(413, { error: "Sauvegarde trop lourde : 10 Mo au plus." });
+    let body;
+    try { body = JSON.parse(Buffer.concat(parts).toString("utf8")); } catch { body = null; }
+    if (!body || typeof body.data !== "object" || body.data === null) return send(400, { error: "Sauvegarde illisible." });
+    try { send(200, backups.put(id, body.data)); }
+    catch (e) { send(/lourde/.test(e.message) ? 413 : /Trop de/.test(e.message) ? 429 : 400, { error: e.message }); }
+  });
+  req.on("close", () => { if (over && !res.headersSent) send(413, { error: "Sauvegarde trop lourde : 10 Mo au plus." }); });
+}
+
+module.exports = { Backups, handleBackup };
