@@ -36,6 +36,7 @@ contextBridge.exposeInMainWorld("studio", {
     source: (src) => ipcRenderer.invoke("music:source", src),
     volume: (v) => ipcRenderer.invoke("music:volume", v),
     control: (cmd) => ipcRenderer.invoke("music:control", cmd),
+    seek: (ms) => ipcRenderer.invoke("music:seek", ms),
     onState: (fn) => ipcRenderer.on("music:state", (_e, s) => fn(s)),
   },
   sounds: {

@@ -35,11 +35,12 @@
       "icon": "../vocal-studio-app/build/icon.png",
       "banner": null,
       "notes": [
-        "Mode Libre : un plan bien plus grand, place les membres où tu veux (garde-les contre le bord pour aller plus loin) ; la caméra montre toujours tout le monde",
-        "Connexion directe pour tous : crée ta propre appli Discord en 2 minutes, un assistant te guide (plus de limite de 50 testeurs)",
-        "Hush ne te redemande plus de lier ton compte au bot sans raison",
-        "Bouton Hush sur Discord : sa lueur et sa forme ne sont plus coupées",
-        "L'écran « Connecter Discord » défile à la molette"
+        "Mode « Sans bot » : Hush suit ton vocal sans bot ni appli à créer, en passant par StreamKit de Discord",
+        "Paroles synchronisées autour des avatars : 20 styles en 3D, taille, énergie, couleur, et un Mix à la carte",
+        "Les paroles peuvent bousculer les avatars qui ne parlent pas, et celui qui parle bouscule les paroles",
+        "Barre de progression de la musique : clique ou glisse pour choisir le moment du morceau",
+        "Linux : la galerie Wallpaper Engine trouve tes fonds Steam (Proton)",
+        "Rejoindre un vocal depuis l'historique te connecte directement"
       ],
       "artifacts": {
         "win32-x64": {

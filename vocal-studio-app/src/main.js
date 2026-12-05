@@ -171,14 +171,14 @@ function setMusicSource(src) {
 
 // ——— Fenêtre ———
 // « session » est la source active : le bot (par défaut) ou la connexion directe RPC
-let win, mini = null, session, localSession, botLink;
+let win, mini = null, session, localSession, botLink, streamKit;
 function useMode(mode) {
   if (session) session.stop();
-  data.mode = mode === "local" ? "local" : "bot";
-  session = data.mode === "local" ? localSession : botLink;
+  data.mode = mode === "local" || mode === "streamkit" ? mode : "bot";
+  session = data.mode === "local" ? localSession : data.mode === "streamkit" ? streamKit : botLink;
   // En connexion directe, on garde quand même le lien avec le bot si ton compte y est lié :
   // il sert au menu clic droit (pseudo, rôles, déplacer, muet serveur…) et à la page d'accueil
-  if (session === localSession && botStore.getServer() && botStore.getToken()) botLink.start();
+  if (session !== botLink && botStore.getServer() && botStore.getToken()) botLink.start();
 }
 // Les nouvelles (salon, musique) vont à la fenêtre principale et à la mini-fenêtre si elle est ouverte
 function send(channel, payload) {
@@ -582,6 +582,15 @@ app.whenReady().then(() => {
     lastLocal = state.status;
     if (session === localSession) send("voice:state", state);
   });
+  // « Sans bot » : la connexion directe sous l'identité de StreamKit (l'overlay OBS de Discord, déjà approuvé
+  // pour le RPC), comme l'overlay Linux Discover. Pas de liste de testeurs ni de serveur Hush.
+  // shortcut: dépend de l'appli de Discord ; si Discord bloque cet usage, il reste le bot et la connexion directe.
+  streamKit = new VoiceSession({
+    mode: "streamkit",
+    getConfig: () => ({ clientId: "207646673902501888", scopes: ["rpc", "messages.read"], tokenUrl: "https://streamkit.discord.com/overlay/token", botServer: "", redirectUri: "" }),
+    getToken: () => unseal(data.skToken),
+    setToken: (t) => { data.skToken = seal(t); persist(); },
+  }, (state) => { if (session === streamKit) send("voice:state", state); });
   launcherSession();
   botLink = new BotLink(botStore, (url) => safeOpen(url), (state) => {
     // Compte lié au bot (page Discord dans le navigateur) : retour sur Hush dès que c'est fait
@@ -638,6 +647,7 @@ app.on("window-all-closed", () => {
   // Fenêtre fermée mais Hush gardé en fond : on ne quitte pas (la fenêtre est seulement cachée)
   if (!quitting && bgCfg().keepRunning && win && !win.isDestroyed()) return;
   if (localSession) localSession.stop();
+  if (streamKit) streamKit.stop();
   if (botLink) botLink.stop();
   stopPcMedia();
   if (spotify) spotify.stop();
@@ -653,7 +663,9 @@ ipcMain.handle("config:get", () => {
   };
 });
 ipcMain.handle("config:save", (_e, { mode, botServer, clientId, clientSecret, redirectUri }) => {
-  if (mode === "local") {
+  if (mode === "streamkit") {
+    // Rien à régler
+  } else if (mode === "local") {
     if (clientId !== data.clientId) delete data.token;
     data.clientId = String(clientId || "").trim();
     data.redirectUri = String(redirectUri || "http://localhost").trim();
@@ -672,7 +684,7 @@ ipcMain.handle("config:save", (_e, { mode, botServer, clientId, clientSecret, re
 });
 ipcMain.handle("config:logout", () => {
   if (session === botLink) return botLink.logout();
-  delete data.token;
+  delete data[session === streamKit ? "skToken" : "token"];
   persist();
   session.stop();
   session.start();
@@ -687,7 +699,8 @@ ipcMain.handle("voice:summon", async () => {
 // Rejoindre un vocal : directement par Discord (connexion directe), sinon on l'ouvre dans Discord
 ipcMain.handle("voice:join", async (_e, c, g) => {
   if (!/^\d{5,25}$/.test(String(c)) || (g && !/^\d{5,25}$/.test(String(g)))) return false;
-  if (session === localSession && localSession.ipc) { try { await localSession.join(String(c)); return true; } catch {} }
+  // Connexion directe ou « Sans bot » : Discord rejoint le vocal tout seul. Sinon, le lien ouvre juste le salon.
+  if ((session === localSession || session === streamKit) && session.ipc) { try { await session.join(String(c)); return true; } catch {} }
   safeOpen(`discord://-/channels/${g || "@me"}/${c}`);
   return true;
 });
@@ -752,6 +765,13 @@ ipcMain.handle("music:control", (_e, cmd) => {
   if (musicSource === "pc" && mediaProc) mediaProc.stdin.write(cmd + "\n");
   else if (musicSource === "pc" && unixMedia) return unixMedia.control(cmd);
   else if (musicSource === "spotify") return spotify.control(cmd);
+});
+ipcMain.handle("music:seek", (_e, value) => {
+  const ms = Math.max(0, Math.round(Number(value)));
+  if (!Number.isFinite(ms)) return;
+  if (musicSource === "pc" && mediaProc) mediaProc.stdin.write(`seek ${ms}\n`);
+  else if (musicSource === "pc" && unixMedia) return unixMedia.seek(ms);
+  else if (musicSource === "spotify") return spotify.seek(ms);
 });
 ipcMain.handle("music:volume", (_e, value) => {
   const v = Math.max(0, Math.min(1, Number(value)));

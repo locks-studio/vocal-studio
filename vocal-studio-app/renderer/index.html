@@ -7,6 +7,7 @@
 <link rel="stylesheet" media="print" id="gfonts" href="https://fonts.googleapis.com/css2?family=Syne:wght@600;700;800&family=Figtree:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Silkscreen:wght@400;700&display=swap">
 <link rel="stylesheet" href="assets/fonts/fonts.css">
 <link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="lyrics.css">
 </head>
 <body class="cards">
 <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
@@ -63,6 +64,8 @@
     </section>
 
     <!-- Mode Paroles : vinyle « radiographie » qui tourne et paroles qui apparaissent ligne par ligne -->
+    <!-- Paroles façon mod Minecraft « Show the Lyrics » : des lignes qui brillent entre les avatars -->
+    <div class="mcly" id="mcLyrics" hidden aria-live="polite"></div>
     <section class="ly-scene" id="lyricsScene" hidden aria-live="polite">
       <div class="ly-flash" id="lyFlash"></div>
       <svg class="ly-disc" viewBox="0 0 230 210" aria-hidden="true">
@@ -528,6 +531,17 @@
           <h4 class="sec">Musique</h4>
           <div class="group">
             <div class="row"><span>Lecteur musique</span><button class="switch" id="musicOn" role="switch" aria-label="Afficher le lecteur musique"></button></div>
+            <div class="row"><span>Paroles autour des avatars</span><button class="switch" id="lyricsOn" role="switch" aria-label="Afficher les paroles autour des avatars"></button></div>
+            <div class="label">Effet des paroles</div>
+            <div class="seg" id="lyricsFxSeg"><!-- boutons créés par music.js (LYRIC_FX) --></div>
+            <details class="setup-adv" id="lyricsMixBox"><summary>Styles utilisés par Mélange</summary><div class="mix-list" id="lyricsMixList"></div></details>
+            <div class="label">Taille des paroles</div>
+            <div class="seg" id="lyricsSizeSeg"><button data-v="1">Normale</button><button data-v="1.5">Grande</button><button data-v="2">Énorme</button></div>
+            <div class="label">Énergie des paroles</div>
+            <div class="seg" id="lyricsEnergySeg"><button data-v="0.6">Calme</button><button data-v="1">Normale</button><button data-v="1.8">Folle</button></div>
+            <div class="label">Couleur des paroles</div>
+            <div class="seg two" id="lyricsColorSeg"><button data-v="accent">Accent</button><button data-v="cover">Pochette</button></div>
+            <div class="row"><span>Les paroles bousculent les avatars (et celui qui parle les pousse)</span><button class="switch" id="lyricsPush" role="switch" aria-label="Les paroles bousculent les avatars qui ne parlent pas"></button></div>
             <div class="music-box" id="musicFields">
               <div class="label">Source</div>
               <div class="seg two" id="musicSrcSeg"><button data-v="files">Mes sons</button><button data-v="pc">Ce PC</button></div>

@@ -100,6 +100,14 @@ class SpotifySession {
   }
 
   // Volume du lecteur Spotify (comptes Premium, et pas sur tous les appareils)
+  async seek(ms) {
+    try {
+      const res = await fetch(`https://api.spotify.com/v1/me/player/seek?position_ms=${Math.round(ms)}`, { method: "PUT", headers: { Authorization: `Bearer ${await this.accessToken()}` } });
+      if (res.status === 403) this.set({ error: "Spotify réserve le contrôle de la lecture aux comptes Premium." });
+    } catch (e) { this.set({ error: e.message }); }
+    setTimeout(() => this.poll(), 400);
+  }
+
   async volume(v) {
     try { await fetch(`https://api.spotify.com/v1/me/player/volume?volume_percent=${Math.round(v * 100)}`, { method: "PUT", headers: { Authorization: `Bearer ${await this.accessToken()}` } }); } catch {}
   }

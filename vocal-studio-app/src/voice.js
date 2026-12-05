@@ -44,6 +44,7 @@ class VoiceSession {
 
   snapshot() {
     return {
+      mode: this.store.mode || "local",
       status: this.status,
       error: this.error,
       me: this.me,
@@ -89,9 +90,12 @@ class VoiceSession {
       await ipc.connect();
       await this.authenticate();
       await ipc.subscribe("VOICE_CHANNEL_SELECT");
-      await ipc.subscribe("VOICE_SETTINGS_UPDATE");
-      const vset = await ipc.request("GET_VOICE_SETTINGS");
-      this.settings = { mute: !!vset.mute, deaf: !!vset.deaf };
+      // Réglages micro/sourdine : peuvent être refusés avec moins d'autorisations (mode « Sans bot »), on s'en passe
+      try {
+        await ipc.subscribe("VOICE_SETTINGS_UPDATE");
+        const vset = await ipc.request("GET_VOICE_SETTINGS");
+        this.settings = { mute: !!vset.mute, deaf: !!vset.deaf };
+      } catch {}
       const sel = await ipc.request("GET_SELECTED_VOICE_CHANNEL");
       this.setStatus("ready");
       if (sel) await this.watchChannel(sel.id);
@@ -125,7 +129,7 @@ class VoiceSession {
     this.setStatus("authorizing");
     const { redirectUri } = this.store.getConfig();
     const clientId = await this.clientId();
-    const { code } = await this.ipc.request("AUTHORIZE", { client_id: clientId, scopes: SCOPES });
+    const { code } = await this.ipc.request("AUTHORIZE", { client_id: clientId, scopes: this.store.getConfig().scopes || SCOPES });
     const t = await this.tokenRequest({ grant_type: "authorization_code", code, redirect_uri: redirectUri });
     await this.useToken(t.access_token);
   }
@@ -154,7 +158,20 @@ class VoiceSession {
   }
 
   async tokenRequest(params) {
-    const { clientSecret, botServer } = this.store.getConfig();
+    const { clientSecret, botServer, tokenUrl } = this.store.getConfig();
+    // Mode « Sans bot » : l'échange se fait sur la page de StreamKit (comme Discover), sans refresh_token
+    if (tokenUrl) {
+      if (params.grant_type !== "authorization_code") throw new Error("Pas de renouvellement : nouvelle autorisation.");
+      const res = await fetch(tokenUrl, {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ code: params.code }), signal: AbortSignal.timeout(15000),
+      }).catch(() => null);
+      if (!res) throw new Error("StreamKit ne répond pas : vérifie ta connexion internet.");
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok || !body.access_token) throw new Error(`Autorisation StreamKit refusée (${res.status}) : réessaie.`);
+      this.store.setToken(body);
+      return body;
+    }
     // Pas de secret sur ce PC (un ami) : c'est le serveur Hush qui fait l'échange, le secret n'en sort jamais
     if (!clientSecret) {
       const res = await fetch(`${botServer.replace(/\/$/, "")}/rpc/token`, {

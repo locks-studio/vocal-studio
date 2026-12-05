@@ -1,0 +1,186 @@
+/* ——— Paroles façon mod Minecraft « Show the Lyrics » ———
+   Chaque ligne apparaît ailleurs sur l'écran, entre les avatars (jamais par-dessus : z-index sous la scène),
+   penchée en 3D. Structure : .mcly-line (place, entrée/sortie) > .mcly-tilt (inclinaison) > span (style, flottement)
+   > i (mot, --i) > u (lettre, --j dans le mot, --k dans la ligne) pour les styles lettre par lettre.
+   --step : écart entre deux mots, au rythme du chant. --lys : taille choisie. --ui : couleur d'accent.
+   « scale », « translate » et « rotate » sont des propriétés à part : elles se combinent avec les « transform » des styles. */
+.mcly{position:absolute;inset:0;z-index:1;pointer-events:none;overflow:hidden;perspective:900px}
+.mcly-line{position:absolute;max-width:min(calc(46vw * var(--lys,1)),calc(560px * var(--lys,1)),90vw);text-align:center;text-wrap:balance;transform-style:preserve-3d;
+  transition:left .5s cubic-bezier(.2,.8,.2,1),top .5s cubic-bezier(.2,.8,.2,1);animation:mcIn .3s cubic-bezier(.2,.8,.2,1) both}
+.mcly-tilt{display:block;font-weight:inherit;transform-style:preserve-3d;animation:mcDrift var(--dd,3s) cubic-bezier(.25,.6,.4,1) both}
+@keyframes mcDrift{from{translate:0 0}to{translate:var(--dx,0) var(--dy,0)}}
+.mcly-line span{display:block;position:relative;font-family:var(--f-body);font-weight:800;font-size:calc(clamp(18px,2.4vw,38px) * var(--lys,1));line-height:1.15;letter-spacing:.02em;
+  color:color-mix(in srgb,var(--ui) 35%,#fff);animation:mcFloat 3.5s ease-in-out infinite}
+.mcly-line i{display:inline-block;font-style:normal;animation:mcPop .32s cubic-bezier(.2,.9,.3,1.4) both,mcBob 1.4s ease-in-out infinite;
+  animation-delay:calc(var(--i) * var(--step,60ms)),calc(var(--i) * -180ms)}
+.mcly-line u{display:inline-block;text-decoration:none;white-space:pre}
+.mcly-line.out{animation:mcOut .2s ease-in both}
+.mcly-line.out i{animation:mcScatter .25s ease-in both!important}
+@keyframes mcIn{from{opacity:0;transform:translate(var(--fx,0),var(--fy,18px)) rotateX(70deg) scale(.6)}60%{opacity:1;transform:scale(1.1)}to{opacity:1;transform:none}}
+@keyframes mcOut{to{opacity:0;transform:rotateX(-70deg) translateY(-16px)}}
+@keyframes mcPop{from{opacity:0;scale:1.9;filter:blur(8px) brightness(2.2)}55%{opacity:1;scale:.92;filter:brightness(1.7)}to{opacity:1;scale:1;filter:none}}
+@keyframes mcBob{0%,100%{translate:0 0}50%{translate:0 calc(-6px * var(--en,1))}}
+@keyframes mcScatter{to{opacity:0;translate:var(--ox) var(--oy);rotate:var(--or);scale:.6;filter:blur(4px)}}
+@keyframes mcFloat{0%,100%{transform:rotateY(-4deg) rotateX(2deg) translateY(0)}50%{transform:rotateY(4deg) rotateX(-2deg) translateY(-8px)}}
+/* Délai d'une lettre : celui de son mot, plus un petit décalage par lettre */
+.mcly-line u{--ld:calc(var(--i) * var(--step,60ms) + var(--j) * 30ms)}
+
+/* Relief : texte épais avec 5 couches de relief de la couleur d'accent */
+.fx-relief span{--d:color-mix(in srgb,var(--ui) 55%,#000);
+  text-shadow:1px 1px 0 var(--d),2px 2px 0 var(--d),3px 3px 0 var(--d),4px 4px 0 var(--d),5px 5px 0 var(--d),7px 8px 10px rgba(0,0,0,.45),0 0 24px var(--ui)}
+
+/* Fantôme : gros mots qui brillent, sortent du flou un par un, et partent en traînée floue de côté */
+.fx-ghost span{font-family:"Bungee",var(--f-body);font-weight:400;font-size:calc(clamp(22px,3vw,48px) * var(--lys,1));color:color-mix(in srgb,var(--ui) 25%,#fff);
+  text-shadow:0 0 6px var(--ui),0 0 18px var(--ui),0 0 42px var(--ui);animation:mcGhostDrift 3s ease-in-out infinite}
+.fx-ghost i{animation-name:mcWordIn,mcBob;animation-duration:.3s,1.4s}
+.mcly-line.fx-ghost.out{animation:mcSmear .22s ease-in both}
+@keyframes mcWordIn{from{opacity:0;filter:blur(10px);transform:scale(1.5)}to{opacity:1;filter:none;transform:none}}
+@keyframes mcSmear{to{opacity:0;filter:blur(8px);transform:translateX(60px) scaleX(1.8)}}
+@keyframes mcGhostDrift{0%,100%{transform:rotateY(-4deg) translateZ(0)}50%{transform:rotateY(4deg) translateZ(40px)}}
+
+/* Scène : majuscules serrées et penchées, gros relief vers l'arrière, perspective qui balance comme une caméra */
+.fx-stage span{font-family:"Anton",var(--f-body);font-weight:400;text-transform:uppercase;font-size:calc(clamp(26px,3.6vw,58px) * var(--lys,1));line-height:1.05;letter-spacing:.01em;
+  --d:color-mix(in srgb,var(--ui) 45%,#000);color:color-mix(in srgb,var(--ui) 30%,#fff);
+  text-shadow:1px 1px 0 var(--d),2px 2px 0 var(--d),3px 3px 0 var(--d),4px 4px 0 var(--d),5px 5px 0 var(--d),6px 6px 0 var(--d),7px 7px 0 var(--d),8px 8px 0 var(--d),12px 14px 16px rgba(0,0,0,.5),0 0 30px var(--ui);
+  transform-style:preserve-3d;animation:mcCam 4s ease-in-out infinite}
+.fx-stage i{transform:skewX(-7deg);animation-name:mcWordDrop,mcBob;animation-duration:.32s,1.4s}
+@keyframes mcWordDrop{from{opacity:0;transform:translateY(-40px) translateZ(200px) rotateX(-60deg) skewX(-7deg)}to{opacity:1;transform:skewX(-7deg)}}
+@keyframes mcCam{0%,100%{transform:rotateY(var(--ry,-20deg)) rotateX(10deg)}50%{transform:rotateY(calc(var(--ry,-20deg) * .55)) rotateX(4deg) translateZ(30px)}}
+
+/* Néon : tube blanc qui s'allume lettre par lettre en grésillant, halo d'accent, une lettre qui clignote de temps en temps */
+.fx-neon span{font-family:"Tilt Neon",var(--f-body);font-weight:400;font-size:calc(clamp(24px,3.2vw,52px) * var(--lys,1));color:#fff;letter-spacing:.04em;
+  text-shadow:0 0 2px #fff,0 0 7px var(--ui),0 0 16px var(--ui),0 0 34px var(--ui),0 0 70px var(--ui);animation:mcFloat 6s ease-in-out infinite}
+.fx-neon i{animation:none}
+.fx-neon u{animation:mcNeonOn .55s steps(1) both,mcBuzz 5s steps(1) infinite;animation-delay:var(--ld),calc(var(--k) * -.73s)}
+@keyframes mcNeonOn{0%{opacity:0}20%{opacity:1}30%{opacity:.15}45%{opacity:1}55%{opacity:.3}70%,100%{opacity:1}}
+@keyframes mcBuzz{0%,91%,95%,100%{opacity:1}92%{opacity:.25}94%{opacity:.6}}
+
+/* Feu : lettres en flammes de la couleur du thème (sombre en bas, blanc au cœur), qui dansent chacune à leur rythme, braises qui montent */
+.fx-fire span{font-family:"Bungee",var(--f-body);font-weight:400;font-size:calc(clamp(22px,3vw,48px) * var(--lys,1));filter:drop-shadow(0 0 6px var(--ui)) drop-shadow(0 0 20px color-mix(in srgb,var(--ui) 70%,#000))}
+.fx-fire i{animation:mcPop .32s cubic-bezier(.2,.9,.3,1.4) both;animation-delay:calc(var(--i) * var(--step,60ms))}
+.fx-fire u{color:transparent;background:linear-gradient(0deg,color-mix(in srgb,var(--ui) 60%,#000) 0%,var(--ui) 45%,color-mix(in srgb,var(--ui) 45%,#fff) 80%,#fff 100%);-webkit-background-clip:text;background-clip:text;
+  transform-origin:50% 100%;animation:mcFlame calc(.5s + var(--j) * .07s) ease-in-out infinite alternate;animation-delay:calc(var(--k) * -.13s)}
+.fx-fire span::after{content:"";position:absolute;left:50%;bottom:10%;width:4px;height:4px;border-radius:50%;background:color-mix(in srgb,var(--ui) 50%,#fff);
+  --e1:var(--ui);--e2:color-mix(in srgb,var(--ui) 40%,#fff);box-shadow:-60px 0 var(--e1),40px -10px var(--e2),-20px -20px var(--e1),80px 5px var(--e2),-100px -5px var(--e1);animation:mcEmbers 1.6s ease-out infinite}
+@keyframes mcFlame{from{transform:scaleY(1) skewX(0)}to{transform:scaleY(1.12) skewX(-4deg) translateY(-1px)}}
+@keyframes mcEmbers{from{opacity:1;translate:0 0}to{opacity:0;translate:0 -70px}}
+
+/* Explosion : les lettres arrivent de partout en tournant et s'assemblent avec un choc lumineux */
+.fx-explode span{font-family:"Syne",var(--f-body);text-shadow:0 3px 0 color-mix(in srgb,var(--ui) 50%,#000),0 0 22px var(--ui)}
+.fx-explode i{animation:mcFlash .5s ease-out both;animation-delay:calc(var(--i) * var(--step,60ms) + .25s)}
+.fx-explode u{animation:mcAssemble .45s cubic-bezier(.15,.9,.25,1.25) both;animation-delay:calc(var(--i) * var(--step,60ms) + var(--j) * 18ms)}
+@keyframes mcAssemble{from{opacity:0;transform:translate(var(--sx),var(--sy)) rotate(var(--sr)) scale(2.2)}to{opacity:1;transform:none}}
+@keyframes mcFlash{0%{filter:none}30%{filter:brightness(2.4) drop-shadow(0 0 16px #fff)}100%{filter:none}}
+
+/* Bulles : lettres rondes pastel qui se gonflent comme des ballons et flottent chacune de leur côté */
+.fx-bubble span{font-family:"Fredoka",var(--f-body);font-weight:700;font-size:calc(clamp(24px,3.2vw,52px) * var(--lys,1));
+  color:color-mix(in srgb,var(--ui) 45%,#fff);text-shadow:0 3px 0 color-mix(in srgb,var(--ui) 60%,#000),0 -2px 0 rgba(255,255,255,.7),0 0 18px var(--ui)}
+.fx-bubble i{animation:none}
+.fx-bubble u{animation:mcInflate .5s cubic-bezier(.2,1.6,.4,1) both,mcHover 2.2s ease-in-out infinite;animation-delay:var(--ld),calc(var(--k) * -.3s)}
+.mcly-line.fx-bubble.out u{animation:mcPopOut .2s ease-out both}
+@keyframes mcInflate{from{opacity:0;transform:scale(0)}to{opacity:1;transform:none}}
+@keyframes mcHover{0%,100%{translate:0 0}50%{translate:0 -.12em}}
+@keyframes mcPopOut{to{opacity:0;transform:scale(1.6)}}
+
+/* Tornade : les lettres arrivent en tournoyant depuis le fond, chacune sur sa propre spirale */
+.fx-tornado span{font-family:"Syne",var(--f-body);text-shadow:0 3px 0 color-mix(in srgb,var(--ui) 50%,#000),0 0 20px var(--ui);transform-style:preserve-3d}
+.fx-tornado i{animation:none;transform-style:preserve-3d}
+.fx-tornado u{animation:mcSpiral .6s cubic-bezier(.2,.8,.25,1.1) both,mcHover 1.8s ease-in-out infinite;animation-delay:var(--ld),calc(var(--k) * -.2s)}
+@keyframes mcSpiral{from{opacity:0;transform:translate(calc(var(--sx) * .5),calc(var(--sy) * .3)) translateZ(-400px) rotateY(720deg) rotateZ(var(--sr)) scale(.3)}to{opacity:1;transform:none}}
+
+/* Disco : les couleurs tournent sans arrêt, chaque mot bat comme une grosse caisse (120 BPM) */
+.fx-disco span{font-family:"Righteous",var(--f-body);font-weight:400;font-size:calc(clamp(22px,3.1vw,50px) * var(--lys,1));color:color-mix(in srgb,var(--ui) 55%,#fff);
+  text-shadow:0 3px 0 color-mix(in srgb,var(--ui) 40%,#000),0 0 14px var(--ui),0 0 34px var(--ui);animation:mcFloat 3s ease-in-out infinite,mcHue 2.4s linear infinite}
+.fx-disco i{animation:mcPop .3s cubic-bezier(.2,.9,.3,1.5) both,mcThump .5s cubic-bezier(.2,.8,.4,1) infinite;animation-delay:calc(var(--i) * var(--step,60ms)),calc(var(--i) * .125s)}
+@keyframes mcHue{to{filter:hue-rotate(360deg)}}
+@keyframes mcThump{0%{scale:1.14}35%,100%{scale:1}}
+
+/* Ombre longue : grosse ombre plate en diagonale (24 couches), les mots glissent depuis leur ombre */
+.fx-longshadow span{font-family:"Archivo Black",var(--f-body);font-weight:400;font-size:calc(clamp(22px,3.1vw,50px) * var(--lys,1));color:#fff;
+  --d:color-mix(in srgb,var(--ui) 50%,#000);
+  text-shadow:1px 1px var(--d),2px 2px var(--d),3px 3px var(--d),4px 4px var(--d),5px 5px var(--d),6px 6px var(--d),7px 7px var(--d),8px 8px var(--d),9px 9px var(--d),10px 10px var(--d),11px 11px var(--d),12px 12px var(--d),
+    13px 13px var(--d),14px 14px var(--d),15px 15px var(--d),16px 16px var(--d),17px 17px var(--d),18px 18px var(--d),19px 19px var(--d),20px 20px var(--d),21px 21px var(--d),22px 22px var(--d),23px 23px var(--d),24px 24px var(--d),0 0 30px var(--ui)}
+.fx-longshadow i{animation:mcSlideOut .35s cubic-bezier(.2,.9,.3,1.3) both,mcBob 1.4s ease-in-out infinite;animation-delay:calc(var(--i) * var(--step,60ms)),calc(var(--i) * -180ms)}
+@keyframes mcSlideOut{from{opacity:0;transform:translate(18px,18px)}to{opacity:1;transform:none}}
+
+/* Tunnel : la ligne fonce vers toi pendant qu'elle est chantée, comme si on avançait dans un tunnel */
+.fx-tunnel span{font-family:"Archivo Black",var(--f-body);font-weight:400;text-transform:uppercase;font-size:calc(clamp(20px,2.8vw,46px) * var(--lys,1));color:#fff;
+  text-shadow:0 0 6px var(--ui),0 0 22px var(--ui),0 0 60px var(--ui);animation:mcZoom 3s cubic-bezier(.3,.2,.4,1) both}
+.fx-tunnel i{animation:mcPop .3s cubic-bezier(.2,.9,.3,1.4) both;animation-delay:calc(var(--i) * var(--step,60ms))}
+@keyframes mcZoom{from{transform:translateZ(-500px);filter:blur(3px)}25%{filter:none}to{transform:translateZ(160px)}}
+
+/* Cinétique : typographie animée façon clip, chaque mot a sa taille, claque d'un côté différent, et la ligne pulse */
+.fx-kinetic span{font-family:"Anton",var(--f-body);font-weight:400;text-transform:uppercase;line-height:.95;font-size:calc(clamp(20px,2.7vw,44px) * var(--lys,1));
+  color:#fff;text-shadow:3px 3px 0 color-mix(in srgb,var(--ui) 60%,#000),0 0 22px var(--ui);animation:mcFloat 2.6s ease-in-out infinite}
+.fx-kinetic i{font-size:calc(1em * var(--ws,1));margin:0 .05em;animation:mcKick .32s cubic-bezier(.2,1,.3,1.3) both,mcBob 1.2s ease-in-out infinite;animation-delay:calc(var(--i) * var(--step,60ms)),calc(var(--i) * -180ms)}
+.fx-kinetic i:nth-child(3n+2){color:color-mix(in srgb,var(--ui) 45%,#fff)}
+@keyframes mcKick{from{opacity:0;transform:translateX(calc(var(--ox) * .6)) rotate(calc(var(--or) * .5)) scale(.4)}to{opacity:1;transform:none}}
+
+/* Fumée : les mots sortent d'un nuage flou qui monte, et repartent en fumée vers le haut */
+.fx-smoke span{font-family:"Syne",var(--f-body);color:color-mix(in srgb,var(--ui) 20%,#f2f2f2);text-shadow:0 0 10px rgba(255,255,255,.5),0 0 30px var(--ui);animation:mcFloat 5s ease-in-out infinite}
+.fx-smoke i{animation:mcSmokeIn .7s ease-out both,mcBob 2.2s ease-in-out infinite;animation-delay:calc(var(--i) * var(--step,60ms)),calc(var(--i) * -180ms)}
+.mcly-line.fx-smoke.out i{animation:mcSmokeOut .45s ease-in both!important}
+@keyframes mcSmokeIn{from{opacity:0;filter:blur(16px);transform:translateY(.6em) scale(1.3)}to{opacity:1;filter:none;transform:none}}
+@keyframes mcSmokeOut{to{opacity:0;filter:blur(14px);translate:0 -1.2em;scale:1.4}}
+
+/* Réglage : boutons des styles serrés sur 4 colonnes */
+#lyricsFxSeg{grid-template-columns:repeat(4,1fr)}
+#lyricsFxSeg button{font-size:12px;padding-inline:4px}
+
+/* Origami : chaque mot est un papier plié qui se déplie depuis le haut */
+.fx-origami span{font-family:"Rubik",var(--f-body);font-weight:800;font-size:calc(clamp(18px,2.4vw,40px) * var(--lys,1));line-height:1.55;color:#1d1430;perspective:600px}
+.fx-origami i{margin:2px 3px;padding:.04em .3em;border-radius:3px;transform-origin:50% 0;
+  background:linear-gradient(180deg,color-mix(in srgb,var(--ui) 30%,#fff) 0 50%,color-mix(in srgb,var(--ui) 45%,#fff) 50% 100%);box-shadow:0 4px 0 color-mix(in srgb,var(--ui) 50%,#000),0 8px 16px rgba(0,0,0,.35);
+  animation:mcUnfold .5s cubic-bezier(.3,.7,.3,1.3) both,mcBob 1.6s ease-in-out infinite;animation-delay:calc(var(--i) * var(--step,60ms)),calc(var(--i) * -180ms)}
+@keyframes mcUnfold{from{opacity:0;transform:rotateX(-110deg)}50%{opacity:1}to{opacity:1;transform:none}}
+
+/* Stickers : chaque mot est un autocollant à gros bord blanc, plaqué de travers d'un coup sec */
+.fx-stickers span{font-family:"Rubik",var(--f-body);font-weight:800;font-size:calc(clamp(20px,2.8vw,46px) * var(--lys,1));color:var(--ui);
+  -webkit-text-stroke:.22em #fff;paint-order:stroke fill;filter:drop-shadow(2px 4px 0 rgba(0,0,0,.35)) drop-shadow(0 6px 10px rgba(0,0,0,.3))}
+.fx-stickers i{margin:0 .08em;animation:mcStick .3s cubic-bezier(.2,.9,.3,1.6) both;animation-delay:calc(var(--i) * var(--step,60ms));rotate:var(--wr)}
+@keyframes mcStick{from{opacity:0;transform:scale(2.2) translateY(-.4em)}to{opacity:1;transform:none}}
+
+/* Vitesse : les mots déboulent de la gauche avec une traînée de vitesse qui se résorbe */
+.fx-speed span{font-family:"Archivo Black",var(--f-body);font-weight:400;font-style:italic;text-transform:uppercase;font-size:calc(clamp(20px,2.8vw,46px) * var(--lys,1));color:#fff;
+  filter:drop-shadow(0 0 14px var(--ui))}
+.fx-speed i{transform:skewX(-12deg);animation:mcDash .4s cubic-bezier(.1,.9,.2,1) both,mcBob 1.4s ease-in-out infinite;animation-delay:calc(var(--i) * var(--step,60ms)),calc(var(--i) * -180ms)}
+@keyframes mcDash{from{opacity:0;transform:translateX(-3em) skewX(-30deg);
+    text-shadow:-10px 0 color-mix(in srgb,var(--ui) 80%,transparent),-24px 0 color-mix(in srgb,var(--ui) 55%,transparent),-40px 0 color-mix(in srgb,var(--ui) 30%,transparent),-60px 0 color-mix(in srgb,var(--ui) 12%,transparent)}
+  40%{opacity:1}to{opacity:1;transform:skewX(-12deg);text-shadow:-3px 0 color-mix(in srgb,var(--ui) 70%,transparent),0 3px 0 color-mix(in srgb,var(--ui) 45%,#000)}}
+
+/* Volume 3D : vraie épaisseur (12 couches en profondeur, de plus en plus sombres) ; toute la ligne pivote pour la montrer */
+.fx-volume .mcly-tilt{position:relative;animation:mcDrift var(--dd,3s) cubic-bezier(.25,.6,.4,1) both,mcTurn 3.2s ease-in-out infinite}
+.fx-volume span{font-family:"Archivo Black",var(--f-body);font-weight:400;text-transform:uppercase;font-size:calc(clamp(22px,3vw,50px) * var(--lys,1));line-height:1.05;
+  color:#fff;text-shadow:0 0 16px var(--ui);animation:none}
+.fx-volume .mc-layer{position:absolute;inset:0;color:color-mix(in srgb,var(--ui) calc(100% - var(--z) * 4%),#000);text-shadow:none;transform:translateZ(calc(var(--z) * -2.5px))}
+.fx-volume .mc-layer:first-child{text-shadow:0 0 28px var(--ui)}
+@keyframes mcTurn{0%,100%{rotate:y -22deg}50%{rotate:y 22deg}}
+
+/* Contour : lettres creuses au trait lumineux ; chaque mot se remplit d'un coup quand il est chanté */
+.fx-outline span{font-family:"Archivo Black",var(--f-body);font-weight:400;text-transform:uppercase;font-size:calc(clamp(22px,3.1vw,52px) * var(--lys,1));
+  color:transparent;-webkit-text-stroke:2px color-mix(in srgb,var(--ui) 40%,#fff);filter:drop-shadow(0 0 6px var(--ui)) drop-shadow(0 0 18px var(--ui))}
+.fx-outline i{animation:mcPop .3s cubic-bezier(.2,.9,.3,1.4) both,mcFillIn .35s ease-out both,mcBob 1.4s ease-in-out infinite;
+  animation-delay:calc(var(--i) * var(--step,60ms)),calc(var(--i) * var(--step,60ms) + var(--step,60ms)),calc(var(--i) * -180ms)}
+@keyframes mcFillIn{from{color:transparent}50%{color:#fff}to{color:color-mix(in srgb,var(--ui) 25%,#fff)}}
+
+/* Synthwave : police néon des années 80, dégradé soleil couchant coupé de bandes horizontales, horizon qui brille */
+.fx-synthwave span{font-family:"Monoton",var(--f-body);font-weight:400;font-size:calc(clamp(22px,3vw,50px) * var(--lys,1));letter-spacing:.04em;line-height:1.15;
+  filter:drop-shadow(0 0 8px #ff3fa4) drop-shadow(0 0 22px var(--ui));animation:mcFloat 4s ease-in-out infinite}
+.fx-synthwave i{color:transparent;background:linear-gradient(180deg,#fff27a 0%,#ffb03b 30%,#ff4fa0 60%,color-mix(in srgb,var(--ui) 70%,#7b2cff) 100%);-webkit-background-clip:text;background-clip:text;
+  -webkit-mask-image:linear-gradient(180deg,#000 55%,transparent 55% 59%,#000 59% 70%,transparent 70% 74%,#000 74% 84%,transparent 84% 88%,#000 88%);
+  mask-image:linear-gradient(180deg,#000 55%,transparent 55% 59%,#000 59% 70%,transparent 70% 74%,#000 74% 84%,transparent 84% 88%,#000 88%);
+  animation:mcRise .45s cubic-bezier(.2,.8,.2,1) both,mcBob 2s ease-in-out infinite;animation-delay:calc(var(--i) * var(--step,60ms)),calc(var(--i) * -180ms)}
+
+/* LED : panneau lumineux à points, les mots s'allument d'un coup comme un afficheur */
+.fx-led span{font-family:"Rubik",var(--f-body);font-weight:800;text-transform:uppercase;letter-spacing:.08em;font-size:calc(clamp(22px,3.1vw,52px) * var(--lys,1));
+  color:color-mix(in srgb,var(--ui) 35%,#fff);text-shadow:0 0 6px var(--ui),0 0 18px var(--ui);
+  -webkit-mask-image:radial-gradient(circle,#000 60%,transparent 66%);-webkit-mask-size:.1em .1em;mask-image:radial-gradient(circle,#000 60%,transparent 66%);mask-size:.1em .1em}
+.fx-led i{animation:mcLedOn .3s steps(3) both;animation-delay:calc(var(--i) * var(--step,60ms))}
+@keyframes mcLedOn{0%{opacity:0}34%{opacity:1;filter:brightness(2)}67%{opacity:.4}100%{opacity:1;filter:none}}
+.fx-led .mcly-tilt{filter:drop-shadow(0 0 4px var(--ui)) drop-shadow(0 0 14px var(--ui))}
+@keyframes mcRise{from{opacity:0;transform:translateY(.6em) rotateX(-70deg)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.mcly-line,.mcly-line *,.mcly-line *::before,.mcly-line *::after{animation:none!important}}
+/* Cases à cocher des styles du Mélange */
+.mix-list{display:grid;grid-template-columns:repeat(3,1fr);gap:6px 10px;font-size:12.5px;color:var(--fg)}
+.mix-list label{display:flex;align-items:center;gap:6px;cursor:pointer}
+.mix-list input{accent-color:var(--ui);margin:0}

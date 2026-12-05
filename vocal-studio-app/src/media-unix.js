@@ -74,7 +74,7 @@ class LinuxMedia {
     const p = ps.find((x) => x.playing) || ps.find((x) => this.last && x.name === this.last) || ps[0];
     if (!p) return { track: null };
     this.last = p.name;
-    this.current = p;
+    this.current = { ...p, readAt: Date.now() };
     return { track: { app: p.name, title: p.title, artist: p.artist, art: p.art, duration: Math.round(p.duration), progress: Math.round(p.progress), updated: Date.now(), playing: p.playing } };
   }
 
@@ -84,6 +84,15 @@ class LinuxMedia {
     const method = { toggle: "PlayPause", next: "Next", prev: "Previous" }[cmd];
     if (this.tool === "playerctl") await run("playerctl", ["-p", p.name, { toggle: "play-pause", next: "next", prev: "previous" }[cmd]]);
     else await run("gdbus", ["call", "--session", "--dest", p.dest, "--object-path", "/org/mpris/MediaPlayer2", "--method", `org.mpris.MediaPlayer2.Player.${method}`]);
+  }
+
+  // Aller à un moment du morceau (ms). gdbus : « Seek » prend un décalage, calculé depuis la dernière position lue
+  async seek(ms) {
+    const p = this.current;
+    if (!p) return;
+    if (this.tool === "playerctl") return run("playerctl", ["-p", p.name, "position", (ms / 1000).toFixed(2)]);
+    const now = p.progress + (p.playing ? Date.now() - p.readAt : 0);
+    await run("gdbus", ["call", "--session", "--dest", p.dest, "--object-path", "/org/mpris/MediaPlayer2", "--method", "org.mpris.MediaPlayer2.Player.Seek", String(Math.round((ms - now) * 1000))]);
   }
 
   async volume(v) {
@@ -120,6 +129,9 @@ class MacMedia {
     if (!this.current) return;
     const verb = { toggle: "playpause", next: "next track", prev: "previous track" }[cmd];
     await run("osascript", ["-e", `tell application "${this.current.app}" to ${verb}`]);
+  }
+  async seek(ms) {
+    if (this.current) await run("osascript", ["-e", `tell application "${this.current.app}" to set player position to ${(ms / 1000).toFixed(2)}`]);
   }
   async volume(v) {
     if (this.current) await run("osascript", ["-e", `tell application "${this.current.app}" to set sound volume to ${Math.round(v * 100)}`]);
@@ -176,6 +188,7 @@ class UnixMedia {
   stop() { clearInterval(this.timer); this.timer = null; }
   async control(cmd) { await this.reader.control(cmd); this.lastLine = ""; }
   async volume(v) { await this.reader.volume(v); }
+  async seek(ms) { await this.reader.seek(ms); this.lastLine = ""; }
 }
 
 module.exports = { UnixMedia, gv };

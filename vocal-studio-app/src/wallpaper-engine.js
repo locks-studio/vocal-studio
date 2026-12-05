@@ -1,4 +1,4 @@
-// Fonds Wallpaper Engine (Windows) : Hush lit les fonds déjà téléchargés dans Wallpaper Engine et les propose en fond.
+// Fonds Wallpaper Engine (Windows, et Linux via Steam/Proton) : Hush lit les fonds déjà téléchargés dans Wallpaper Engine et les propose en fond.
 //  - Vidéo : la vraie vidéo, en boucle (Hush sait déjà afficher une vidéo en fond).
 //  - Scène, web, application : seulement leur aperçu (image ou GIF). Une scène a un format propre à Wallpaper Engine,
 //    et un fond web exécuterait du code venu d'inconnus : on ne le fait jamais tourner.
@@ -17,24 +17,31 @@ class WallpaperEngine {
 
   steamDirs() {
     const out = new Set();
-    if (process.platform !== "win32") return [];
-    for (const key of ["HKCU\\Software\\Valve\\Steam", "HKLM\\SOFTWARE\\WOW6432Node\\Valve\\Steam"]) {
+    if (process.platform === "linux") {
+      // Linux : Steam natif, son ancien lien ~/.steam/steam, ou Steam en Flatpak (Wallpaper Engine y tourne avec Proton)
+      const h = require("os").homedir();
+      for (const d of [".local/share/Steam", ".steam/steam", ".var/app/com.valvesoftware.Steam/.local/share/Steam"]) out.add(path.join(h, d));
+    } else if (process.platform !== "win32") return [];
+    else for (const key of ["HKCU\\Software\\Valve\\Steam", "HKLM\\SOFTWARE\\WOW6432Node\\Valve\\Steam"]) {
       const r = spawnSync("reg", ["query", key, "/v", key.startsWith("HKCU") ? "SteamPath" : "InstallPath"], { encoding: "utf8", windowsHide: true });
       const m = /REG_SZ\s+(.+)$/m.exec(r.stdout || "");
       if (m) out.add(path.normalize(m[1].trim()));
     }
-    out.add("C:\\Program Files (x86)\\Steam");
+    if (process.platform === "win32") out.add("C:\\Program Files (x86)\\Steam");
     // Les autres bibliothèques Steam (jeux sur un autre disque)
     for (const s of [...out]) {
       try {
         const vdf = fs.readFileSync(path.join(s, "steamapps", "libraryfolders.vdf"), "utf8");
-        for (const m of vdf.matchAll(/"path"\s+"([^"]+)"/g)) out.add(path.normalize(m[1].replace(/\\\\/g, "\\")));
+        for (const m of vdf.matchAll(/"path"\s+"([^"]+)"/g)) out.add(path.normalize(m[1].replace(/\\\\/g, process.platform === "win32" ? "\\" : "/")));
       } catch {}
     }
     // Windows ne distingue pas majuscules et minuscules : « c:\program files » et « C:\Program Files » sont le même dossier
     const seen = new Set();
     return [...out].filter((d) => {
-      const k = d.toLowerCase().replace(/[\\/]+$/, "");
+      // Linux : ~/.steam/steam est souvent un lien vers ~/.local/share/Steam, on compare le vrai dossier
+      let k = d;
+      try { k = fs.realpathSync(d); } catch {}
+      if (process.platform === "win32") k = k.toLowerCase().replace(/[\\/]+$/, "");
       if (seen.has(k)) return false;
       seen.add(k);
       try { return fs.statSync(d).isDirectory(); } catch { return false; }
