@@ -31,6 +31,7 @@ const { registerScheme, SoundLibrary } = require("./sounds");
 const { WallpaperEngine } = require("./wallpaper-engine");
 const { DiscordButton } = require("./discord-button");
 const { Presence } = require("./presence");
+const { BackupClient } = require("./backup");
 const wallpaperEngine = new WallpaperEngine();
 const { UnixMedia } = require("./media-unix");
 
@@ -599,7 +600,7 @@ app.whenReady().then(() => {
   });
   botLink.meta = { version: app.getVersion(), os: process.platform };
   // Compte lié (page « C'est bon ! » dans le navigateur) : Hush revient devant tout de suite, en vocal ou pas
-  botLink.onLinked = () => { botLink.loggedInAt = 0; bringToFront(); };
+  botLink.onLinked = () => { botLink.loggedInAt = 0; bringToFront(); sendMain("backup:recheck"); };
   botLink.onChat = (m) => send("chat:message", m);
   botLink.onFriends = () => send("friends:changed");
   botLink.onVideo = (m) => sendMain("video:signal", m);
@@ -746,6 +747,11 @@ ipcMain.handle("account:delete", async () => {
   botLink.logout();
   return { ok: true };
 });
+// Sauvegarde du compte (réglages, préréglages, favoris…) sur le serveur du bot, pour tout retrouver sur un autre PC
+const backupClient = new BackupClient(() => botStore.getServer(), () => botStore.getToken());
+ipcMain.handle("backup:check", (_e, fresh) => backupClient.check(!!fresh));
+ipcMain.handle("backup:push", (_e, data) => (data && typeof data === "object" ? backupClient.push(data) : { error: "Sauvegarde vide." }));
+ipcMain.handle("backup:delete", () => backupClient.remove());
 ipcMain.handle("voice:home", () => (botLink.ws ? botLink.home().catch(() => null) : null));
 ipcMain.handle("voice:hasHush", (_e, ids) => (botLink.ws && Array.isArray(ids) ? botLink.hasHush(ids.filter((x) => /^\d{5,25}$/.test(String(x))).slice(0, 100)).catch(() => null) : null));
 ipcMain.handle("bot:info", async () => {

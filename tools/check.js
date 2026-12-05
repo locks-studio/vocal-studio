@@ -79,7 +79,7 @@ if (fs.readFileSync(path.join(ROOT, "vocal-studio-app/renderer/i18n.js"), "utf8"
 done++;
 
 // 7 bis. Tests des modules
-for (const t of [...walk(path.join(ROOT, "vocal-studio-bot/test"), (p) => p.endsWith(".test.js")), ...walk(path.join(ROOT, "launcher/test"), (p) => p.endsWith(".test.js")), ...walk(path.join(ROOT, "hush-studio/test"), (p) => p.endsWith(".test.js"))]) {
+for (const t of [...walk(path.join(ROOT, "vocal-studio-bot/test"), (p) => p.endsWith(".test.js")), ...walk(path.join(ROOT, "launcher/test"), (p) => p.endsWith(".test.js")), ...walk(path.join(ROOT, "hush-studio/test"), (p) => p.endsWith(".test.js")), ...walk(path.join(ROOT, "vocal-studio-app/test"), (p) => p.endsWith(".test.js"))]) {
   const r = spawnSync(process.execPath, [t], { encoding: "utf8" });
   if (r.status !== 0) fail(`${rel(t)} : ${(r.stderr || r.stdout).trim().split("\n").slice(0, 6).join(" | ")}`);
   done++;
