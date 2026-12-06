@@ -76,6 +76,7 @@ for (const f of spawnSync("git", ["ls-files"], { cwd: ROOT, encoding: "utf8" }).
 
 // 7. Les deux copies du dictionnaire sont identiques
 if (fs.readFileSync(path.join(ROOT, "vocal-studio-app/renderer/i18n.js"), "utf8") !== fs.readFileSync(path.join(ROOT, "launcher/renderer/i18n.js"), "utf8")) fail("les deux copies de i18n.js sont différentes");
+if (fs.readFileSync(path.join(ROOT, "vocal-studio-app/src/system-ca.js"), "utf8") !== fs.readFileSync(path.join(ROOT, "launcher/src/system-ca.js"), "utf8")) fail("les deux copies de system-ca.js sont différentes");
 done++;
 
 // 7 bis. Tests des modules
