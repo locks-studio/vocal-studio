@@ -6,6 +6,8 @@ dist/
 site/
 site-test/
 usage.json
+usage-backups/
+usage.json.abime-*
 friends.json
 reports.json
 roles.json
