@@ -52,6 +52,8 @@
         <div class="feature-box" id="featureBox">
           <video id="featureVideo" muted playsinline></video>
           <div class="feature-tag"><img id="featureAv" alt=""><span id="featureName"></span><b class="feature-live" id="featureLive">LIVE</b></div>
+          <div class="watchers" hidden></div>
+          <div class="feature-tools"><label class="feature-vol" id="featureVol" hidden title="Volume du stream"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4zM16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12"/></svg><input type="range" min="0" max="100" aria-label="Volume du stream"></label><button class="feature-tool" id="featureMin" title="Réduire ce stream (il passe en petit dans un coin)" aria-label="Réduire ce stream"><svg viewBox="0 0 24 24"><path d="M5 19h14"/></svg></button><button class="feature-tool" id="featureHide" title="Masquer ce stream" aria-label="Masquer ce stream"><svg viewBox="0 0 24 24"><path d="M3 3l18 18M10.6 5.1A10.8 10.8 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-3.2 3.9M6.6 6.6C3.9 8.3 2 12 2 12s3.6 7 10 7c1.6 0 3-.4 4.3-1"/></svg></button></div>
           <button class="feature-full" id="featureFull" title="Plein écran (double-clic)" aria-label="Plein écran"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
         </div>
         <!-- Plusieurs caméras : côte à côte ; un clic en verrouille une en grand -->
@@ -134,7 +136,7 @@
     <div class="mini-edit" id="miniEdit" hidden><b>Glisse l'overlay où tu veux</b><small>Molette : plus grand ou plus petit · Échap pour finir</small><button class="ghost" id="miniEditDone" type="button">Terminé</button></div>
     <!-- Partage d'écran affiché dans Hush : fenêtre flottante, déplaçable et redimensionnable -->
     <div class="screen-view glass" id="screenView" hidden>
-      <div class="screen-bar" id="screenBar"><i class="live-dot"></i><span id="screenTitle">Écran</span><button class="wb" id="screenStop" title="Arrêter le partage" aria-label="Arrêter le partage"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+      <div class="screen-bar" id="screenBar"><i class="live-dot"></i><span id="screenTitle">Écran</span><div class="watchers" hidden></div><button class="wb" id="screenStop" title="Arrêter le partage" aria-label="Arrêter le partage"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
       <video id="screenVideo" muted playsinline></video>
     </div>
     <!-- Choix de l'écran ou de la fenêtre à partager -->
@@ -144,8 +146,9 @@
         <nav class="share-tabs" id="shareTabs" role="tablist"><button type="button" role="tab" data-st="apps" aria-selected="true">Applications</button><button type="button" role="tab" data-st="screens" aria-selected="false">Écrans</button></nav>
         <div class="share-grid" id="shareGrid"></div>
         <footer class="share-foot">
-          <div class="share-q"><span>Résolution</span><div class="seg" id="shareRes"><button data-v="720">720p</button><button data-v="1080">1080p</button><button data-v="source">Source</button></div></div>
+          <div class="share-q"><span>Résolution</span><div class="seg" id="shareRes"><button data-v="720">720p</button><button data-v="1080">1080p</button><button data-v="1440">1440p</button></div></div>
           <div class="share-q"><span>Images/s</span><div class="seg" id="shareFps"><button data-v="30">30</button><button data-v="60">60</button></div></div>
+          <p class="hint share-tier" id="shareTier"></p>
           <label class="share-snd"><button class="switch" id="shareAudio" role="switch" aria-checked="false" aria-label="Partager le son du PC"></button><span>Son du PC</span></label>
           <button class="cta" id="shareGo" disabled>Lancer le stream</button>
         </footer>
@@ -228,6 +231,7 @@
     <div class="sandbox-pill glass" id="sandboxPill" hidden>
       <span><b>Personnalisation</b> · vocal simulé, rien n'est envoyé</span>
       <button type="button" id="sandboxTalk" class="on">Je parle</button>
+      <button type="button" id="sandboxCams" title="Donner une fausse caméra aux invités : aucun, un sur deux, tous">Caméras : aucune</button>
       <button type="button" id="sandboxQuit" class="quit">Quitter</button>
     </div>
 
@@ -329,6 +333,10 @@
             <div class="row" id="vertNameRow"><span>Pseudo au-dessus de l'avatar</span><button class="switch" id="vertNameTop" role="switch" aria-label="Pseudo au-dessus en vertical"></button></div>
             <div class="label">Quand des caméras sont allumées</div>
             <div class="seg" id="camViewSeg"><button data-v="tile">Dans ma disposition</button><button data-v="stream">Vue stream</button><button data-v="film">Cinéma 3D</button></div>
+            <div class="row"><span>Caméras rondes en Cinéma 3D</span><button class="switch" id="camRound" role="switch" aria-label="Caméras rondes en Cinéma 3D"></button></div>
+            <div class="label">Streams et caméras en grand</div>
+            <div class="seg two" id="streamPosSeg"><button data-v="top">En haut</button><button data-v="bottom">En bas</button></div>
+            <p class="hint">Les avatars restent affichés : le stream se met en haut (avatars dessous) ou en bas (avatars dessus). Sur un stream : « Réduire » le met en petit dans un coin, « Masquer » le cache (un bouton permet de le réafficher), double-clic pour le plein écran. Ctrl + molette : la caméra passe d'un participant à l'autre.</p>
             <p class="hint">« Dans ma disposition » : ta disposition ne change pas, chaque caméra prend la place de l'avatar, en plus grand. « Vue stream » : les caméras côte à côte en grand. « Cinéma 3D » : les caméras dans la scène 3D. Un partage d'écran (stream) s'affiche toujours en grand.</p>
             <p class="hint">« Plongée » : la caméra plonge sur le côté de celui qui parle, et passe de l'un à l'autre en glissant.</p>
             <p class="hint">Bande, Cinéma 3D, Dynamique, Grille et Discord se mettent en hauteur : pratique pour un stream ou une vidéo en format vertical.</p>
@@ -339,6 +347,7 @@
             <input type="range" id="players" min="1" max="99" step="1">
             <p class="hint">Moins il y a de joueurs, plus les avatars sont grands. Quelqu'un qui parle est toujours affiché.</p>
             <div class="row"><span>Masquer les membres muets</span><button class="switch" id="hideMuted" role="switch" aria-label="Masquer les membres muets"></button></div>
+            <div class="row"><span>Masquer les bots (même quand ils parlent)</span><button class="switch" id="hideBots" role="switch" aria-label="Masquer les bots"></button></div>
           </div>
           <div class="group">
             <div class="label"><label for="zoomRange">Zoom</label><output id="zoomOut"></output></div>
@@ -412,10 +421,15 @@
 
         <!-- ——— Effets : glitch façon Organisation Phantom ——— -->
         <div class="tab-panel" data-tab="effets" role="tabpanel">
-          <h4 class="sec">Avatars</h4>
+          <h4 class="sec">Effet d'accueil</h4>
           <div class="group">
-            <div class="row"><span>Vieille télé</span><button class="switch" id="fxTv" role="switch" aria-label="Effet vieille télé sur les avatars"></button></div>
-            <p class="hint">L'effet de l'accueil, aussi en vocal : les avatars en noir et blanc, des lignes, de la neige en continu et un petit glitch de temps en temps. L'anneau garde ses couleurs.</p>
+            <div class="row"><span>Vieille télé à l'accueil</span><button class="switch" id="homeTv" role="switch" aria-label="Effet vieille télé sur l'accueil"></button></div>
+            <p class="hint">Sur l'écran d'accueil : les avatars en noir et blanc, des lignes, de la neige et un petit glitch de temps en temps.</p>
+          </div>
+          <h4 class="sec">En vocal</h4>
+          <div class="group">
+            <div class="row"><span>Vieille télé en vocal</span><button class="switch" id="fxTv" role="switch" aria-label="Effet vieille télé sur les avatars"></button></div>
+            <p class="hint">Le même effet pendant l'appel : les avatars en noir et blanc, des lignes, de la neige en continu et un petit glitch de temps en temps. L'anneau garde ses couleurs.</p>
           </div>
           <div class="group" hidden>
             <div class="seg" id="glitchSeg"><button data-v="off">Aucun</button><button data-v="bg">Fond</button><button data-v="avatars">Avatars</button><button data-v="both">Les deux</button></div>
@@ -664,6 +678,7 @@
           <h4 class="sec">Overlay en jeu</h4>
           <div class="group">
             <div class="row"><span>Overlay</span><button class="ghost" id="setMini">Ouvrir</button></div>
+            <p class="hint ov-tip"><b>Conseil :</b> désactive l'overlay de Discord (Paramètres Discord › Overlay de jeu) pour ne pas avoir les deux l'un sur l'autre. L'overlay de Hush reste devant tes jeux en plein écran ; si un jeu le cache quand même, mets-le en « plein écran fenêtré » (ou « sans bordure ») dans ses options graphiques.</p>
             <div id="ovEditRow" hidden><button class="hush-drop ov-free" id="ovEdit" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18M3 12h18M12 3l-3 3M12 3l3 3M12 21l-3-3M12 21l3-3M3 12l3-3M3 12l3 3M21 12l-3-3M21 12l-3 3"/></svg><span><b>Déplacement libre</b><small>Fais glisser l'overlay où tu veux, et change sa taille à la molette</small></span></button></div>
             <p class="hint" id="ovEditHint" hidden>Fais glisser l'overlay où tu veux, même sur un autre écran, et change sa taille avec la molette. Échap, clic droit ou « Terminé » pour finir.</p>
             <p class="hint">Toujours au premier plan, et la souris passe à travers : il ne gêne jamais quand tu joues. Ctrl+Maj+H l'affiche ou le cache, même en jeu. Un jeu en plein écran exclusif le recouvre : mets le jeu en « fenêtré sans bordure ».</p>
@@ -732,6 +747,7 @@
           <h4 class="sec">Connexion Discord</h4>
           <div class="group">
             <p class="account-info" id="accountInfo"></p>
+            <div id="statusRow" hidden><div class="label">Mon statut</div><div class="st-pick" id="statusPick" role="radiogroup" aria-label="Mon statut"></div><p class="hint">Automatique : en ligne quand tu es en vocal, inactif sinon (ou après 10 min d'absence), hors ligne quand Hush est fermé.</p></div>
             <div class="row" style="justify-content:flex-start;flex-wrap:wrap">
               <button class="ghost" id="openSetup">Modifier la connexion</button>
               <button class="ghost" id="logoutBtn">Se déconnecter</button>

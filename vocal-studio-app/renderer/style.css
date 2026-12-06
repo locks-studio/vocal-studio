@@ -1,13 +1,18 @@
 /* Disposition : barre de titre sur toute la largeur, scène des participants à gauche, panneau de réglages à droite. */
+/* Émojis : toujours ceux du système (couleur), quelle que soit la police choisie. Cette police ne couvre que les
+   caractères émoji : placée en tête de chaque police, elle passe avant les polices (Chomsky…) qui ont leurs propres
+   dessins de ♥ ⭐ ✨, sans toucher aux lettres, aux chiffres ni aux symboles de l'interface (→ ✓ ★). */
+@font-face{font-family:"Hush Emoji";src:local("Segoe UI Emoji"),local("Apple Color Emoji"),local("Noto Color Emoji"),local("Twemoji Mozilla");
+  unicode-range:U+00A9,U+00AE,U+200D,U+203C,U+2049,U+20E3,U+2122,U+231A-231B,U+23E9-23EC,U+23F0,U+23F3,U+25FD-25FE,U+2614-2615,U+263A,U+2648-2653,U+2665,U+267F,U+2693,U+26A1,U+26AA-26AB,U+26BD-26BE,U+26C4-26C5,U+26CE,U+26D4,U+26EA,U+26F2-26F3,U+26F5,U+26FA,U+26FD,U+2705,U+270A-270B,U+2728,U+274C,U+274E,U+2753-2755,U+2757,U+2763-2764,U+2795-2797,U+27B0,U+27BF,U+2B1B-2B1C,U+2B50,U+2B55,U+FE0F,U+1F000-1FAFF,U+E0020-E007F}
 :root{
   --bg:#0d0b1a; --surface:rgba(255,255,255,.055); --line:rgba(255,255,255,.1);
   --fg:#ece9ff; --muted:#8f8aac; --accent:#7c6cff; --accent2:#ff7ab8;
   /* Verre de l'interface : réglé par uiColors() d'après l'accent ; rose pâle par défaut */
   --tint:252,187,221; --tint-l:254,226,240; --sh:102,26,70; --rim:240,120,180; --ink:#3b1530; --ink-soft:#80526f; --ui-deep:#e0408f; --on-ui-deep:#fff;
   --danger:#ff4d6a; --ok:#3ddc97; --warn:#ffb547;
-  --f-display:"Syne","Trebuchet MS",sans-serif;
-  --f-body:"Figtree","Segoe UI",system-ui,sans-serif;
-  --f-mono:"JetBrains Mono",Consolas,ui-monospace,monospace;
+  --f-display:"Hush Emoji","Syne","Trebuchet MS",sans-serif;
+  --f-body:"Hush Emoji","Figtree","Segoe UI",system-ui,sans-serif;
+  --f-mono:"Hush Emoji","JetBrains Mono",Consolas,ui-monospace,monospace;
   --glow:.7; --radius:50%; --clip:none; --tile:150px;
   /* --ui : l'accent rendu toujours visible sur l'interface sombre ; --on-ui : texte lisible posé dessus */
   --ui:var(--accent); --on-ui:#fff;
@@ -23,7 +28,7 @@ body[data-skin="papier"]{--bg:#e8eaf1;--fg:#161828;--muted:#5b6078;--accent:#3b4
 
 *{box-sizing:border-box}
 html,body{height:100%;margin:0}
-body{background:var(--bg);color:var(--fg);font-family:var(--f-body);font-size:14px;overflow:hidden;transition:background .5s;user-select:none}
+body{background:var(--bg);color:var(--fg);font-family:var(--f-body);font-variant-emoji:emoji;font-size:14px;overflow:hidden;transition:background .5s;user-select:none}
 button,input,select{font:inherit;color:inherit}
 button{cursor:pointer}
 :focus-visible{outline:2px solid var(--ui);outline-offset:2px}
@@ -384,10 +389,24 @@ body.hide-me .tile.me .name span:first-child::after{content:none}
 /* ——— Badges caméra et live ——— */
 .cam-badge,.live-badge{position:absolute;z-index:3;display:none}
 .tile.video .cam-badge{display:grid}
-.tile.live .live-badge{display:block}
+.tile.live .live-badge{display:grid}
 .cam-badge{left:2%;bottom:2%;width:30%;height:30%;border-radius:50%;place-items:center;background:rgba(20,22,28,.85);box-shadow:0 0 0 3px rgba(0,0,0,.35)}
 .cam-badge svg{width:56%;height:56%;fill:#fff}
-.live-badge{left:50%;top:-6%;transform:translateX(-50%);font:800 clamp(8px,calc(var(--tile,120px) * .07),13px)/1 var(--f-body);letter-spacing:.06em;color:#fff;background:#ed4245;padding:3px 7px;border-radius:6px;box-shadow:0 2px 8px rgba(0,0,0,.4)}
+/* Stream : un petit logo d'écran en bas à gauche de l'avatar (et la caméra juste à côté si elle est allumée) */
+.live-badge{left:2%;bottom:2%;width:30%;height:30%;border-radius:50%;place-items:center;background:rgba(20,22,28,.85);box-shadow:0 0 0 3px rgba(0,0,0,.35)}
+.live-badge svg{width:56%;height:56%;fill:none;stroke:#fff;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+/* Overlay : un petit œil en haut à gauche de ceux qui regardent mon stream */
+.eye-badge{position:absolute;z-index:3;left:2%;top:2%;width:28%;height:28%;border-radius:50%;display:none;place-items:center;background:rgba(20,22,28,.85);box-shadow:0 0 0 3px rgba(0,0,0,.35)}
+.eye-badge svg{width:62%;height:62%;fill:none;stroke:#fff;stroke-width:2.2}
+.tile.watching .eye-badge{display:grid}
+/* Qui regarde mon stream : dans la barre de ma fenêtre de partage et sur le cadre en grand */
+.watchers{display:flex;align-items:center;gap:4px;padding:3px 8px 3px 6px;border-radius:999px;background:rgba(0,0,0,.55);color:#fff;font:700 12px var(--f-body)}
+.watchers[hidden]{display:none}
+.watchers svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2}
+.watchers img{width:18px;height:18px;border-radius:50%;object-fit:cover;margin-left:-4px;box-shadow:0 0 0 2px rgba(0,0,0,.6)}
+.watchers b{margin-right:6px}
+.feature-box .watchers{position:absolute;left:12px;top:12px;z-index:2}
+.feature-box:not(.mine-screen) .watchers{display:none}
 
 /* ——— Anneau « Aura » : halos doux et décalés qui ondulent (comme la vidéo), taille et visibilité = volume ——— */
 .aura{position:absolute;inset:0;pointer-events:none;display:none}
@@ -626,8 +645,11 @@ body.mini .screen-view,body.mini .share-pick{display:none!important}
 .stage.stream.cams-only .tile{display:none}
 .stage.stream.cams-only .feature{top:12px;height:calc(100% - 24px);width:96%}
 /* Cinéma 3D avec les caméras : la caméra remplace l'avatar, en format 16/9 */
-.stage.film .tile.has-feed{--radius:16px;--clip:none}
-.stage.film .tile.has-feed .av-wrap{width:calc(var(--tile) * 1.4);height:calc(var(--tile) * 1.4 * 9 / 16)}
+/* Cinéma 3D : une caméra garde la forme de la vue stream (rectangle 16:9 aux coins arrondis), les autres restent ronds.
+   « Caméras rondes » (onglet Vidéo) remet le rond. */
+body:not(.cam-round) .stage.film .tile.cam-on{--radius:16px;--clip:none}
+body:not(.cam-round) .stage.film .tile.cam-on .av-wrap{width:calc(var(--ctile, var(--tile)) * 1.6);height:calc(var(--ctile, var(--tile)) * 1.6 * 9 / 16)}
+body:not(.cam-round) .stage.film .tile.cam-on :is(.av,.ring,.av-drop){-webkit-mask-image:none!important;mask-image:none!important;clip-path:inset(0 round 16px)!important;border-radius:16px!important}
 .stage.stream .tile{position:absolute;width:var(--st);padding:0;gap:4px;background:none!important;border:0!important;backdrop-filter:none!important;animation:none;transition:left .45s,top .45s}
 .stage.stream .av-wrap{width:var(--st);height:var(--st)}
 .stage.stream .av{font-size:calc(var(--st) * .3)}
@@ -1867,11 +1889,11 @@ body.name-fit .stage .name span{overflow:visible;text-overflow:clip;max-width:no
 body.sandbox .call-banner{display:none!important}
 /* Accueil : les avatars du vocal en fond, en noir et blanc, avec un glitch par à-coups.
    Le noir et blanc est posé sur l'image (pas sur le rond) et le rond garde sa découpe pendant le glitch. */
-:is(body.home-on,body.fx-tv) .stage .tile .av{background:#111;clip-path:inset(0 round var(--radius,50%))}
-:is(body.home-on,body.fx-tv) .stage .tile .av img{filter:grayscale(1) contrast(1.2) brightness(.95);animation:avGlitch 3.4s steps(1) infinite}
-:is(body.home-on,body.fx-tv) .stage .tile:nth-child(2n) .av img{animation-duration:4.1s;animation-delay:-1.7s}
-:is(body.home-on,body.fx-tv) .stage .tile:nth-child(3n) .av img{animation-duration:2.9s;animation-delay:-.9s}
-:is(body.home-on,body.fx-tv) .stage .tile .av-wrap{animation:avShake 3.4s steps(1) infinite}
+:is(body.home-on:not(.no-home-tv),body.fx-tv) .stage .tile .av{background:#111;clip-path:inset(0 round var(--radius,50%))}
+:is(body.home-on:not(.no-home-tv),body.fx-tv) .stage .tile .av img{filter:grayscale(1) contrast(1.2) brightness(.95);animation:avGlitch 3.4s steps(1) infinite}
+:is(body.home-on:not(.no-home-tv),body.fx-tv) .stage .tile:nth-child(2n) .av img{animation-duration:4.1s;animation-delay:-1.7s}
+:is(body.home-on:not(.no-home-tv),body.fx-tv) .stage .tile:nth-child(3n) .av img{animation-duration:2.9s;animation-delay:-.9s}
+:is(body.home-on:not(.no-home-tv),body.fx-tv) .stage .tile .av-wrap{animation:avShake 3.4s steps(1) infinite}
 @keyframes avGlitch{
   0%,58%,100%{clip-path:none;transform:none;filter:grayscale(1) contrast(1.2) brightness(.95)}
   60%{clip-path:inset(0 0 62% 0);transform:translateX(-6%)}
@@ -1883,15 +1905,15 @@ body.sandbox .call-banner{display:none!important}
   86%{clip-path:inset(46% 0 40% 0);transform:translateX(-5%)}
   88%{clip-path:none;transform:none}}
 @keyframes avShake{0%,59%,71%,100%{translate:0 0}61%{translate:-3px 0}65%{translate:3px 1px}69%{translate:-1px 0}87%{translate:2px 0}}
-@media (prefers-reduced-motion:reduce){:is(body.home-on,body.fx-tv) .stage .tile .av img,:is(body.home-on,body.fx-tv) .stage .tile .av-wrap{animation:none}}
+@media (prefers-reduced-motion:reduce){:is(body.home-on:not(.no-home-tv),body.fx-tv) .stage .tile .av img,:is(body.home-on:not(.no-home-tv),body.fx-tv) .stage .tile .av-wrap{animation:none}}
 /* Accueil : effet VHS sur les avatars en fond (lignes, bande qui défile, couleurs qui bavent, grain, petits sauts) */
-:is(body.home-on,body.fx-tv) .stage .tile .av::after{content:"";position:absolute;inset:0;z-index:3;pointer-events:none;border-radius:inherit;
+:is(body.home-on:not(.no-home-tv),body.fx-tv) .stage .tile .av::after{content:"";position:absolute;inset:0;z-index:3;pointer-events:none;border-radius:inherit;
   background:
     linear-gradient(180deg,transparent 0 44%,rgba(255,255,255,.22) 47%,rgba(255,255,255,.06) 50%,transparent 53%) 0 0/100% 260% no-repeat,
     repeating-linear-gradient(180deg,rgba(0,0,0,.32) 0 1px,transparent 1px 3px),
     radial-gradient(circle at 50% 50%,transparent 55%,rgba(0,0,0,.45) 100%);
   mix-blend-mode:screen;animation:vhsRoll 4.6s linear infinite}
-:is(body.home-on,body.fx-tv) .stage .tile .av::before{content:"";position:absolute;inset:-50%;z-index:2;pointer-events:none;opacity:.16;
+:is(body.home-on:not(.no-home-tv),body.fx-tv) .stage .tile .av::before{content:"";position:absolute;inset:-50%;z-index:2;pointer-events:none;opacity:.16;
   background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23n)'/%3E%3C/svg%3E");
   animation:vhsGrain .5s steps(4) infinite}
 @keyframes vhsRoll{from{background-position:0 120%,0 0,0 0}to{background-position:0 -20%,0 0,0 0}}
@@ -1909,21 +1931,21 @@ body.sandbox .call-banner{display:none!important}
   70%{clip-path:none;transform:none;filter:grayscale(1) contrast(1.25) brightness(.95) blur(.4px) drop-shadow(4px 0 rgba(255,30,90,.6)) drop-shadow(-4px 0 rgba(30,200,255,.6))}
   86%{clip-path:inset(46% 0 40% 0);transform:translateX(-5%)}
   88%{clip-path:none;transform:none}}
-:is(body.home-on,body.fx-tv) .stage .tile .av img{animation-name:avGlitchVhs}
-@media (prefers-reduced-motion:reduce){:is(body.home-on,body.fx-tv) .stage .tile .av::after,:is(body.home-on,body.fx-tv) .stage .tile .av::before{animation:none}}
+:is(body.home-on:not(.no-home-tv),body.fx-tv) .stage .tile .av img{animation-name:avGlitchVhs}
+@media (prefers-reduced-motion:reduce){:is(body.home-on:not(.no-home-tv),body.fx-tv) .stage .tile .av::after,:is(body.home-on:not(.no-home-tv),body.fx-tv) .stage .tile .av::before{animation:none}}
 /* VHS plus marqué */
-:is(body.home-on,body.fx-tv) .stage .tile .av::after{mix-blend-mode:normal;
+:is(body.home-on:not(.no-home-tv),body.fx-tv) .stage .tile .av::after{mix-blend-mode:normal;
   background:
     linear-gradient(180deg,transparent 0 42%,rgba(255,255,255,.35) 46%,rgba(255,255,255,.1) 50%,transparent 55%) 0 0/100% 260% no-repeat,
     repeating-linear-gradient(180deg,rgba(0,0,0,.45) 0 1.5px,transparent 1.5px 4px),
     radial-gradient(circle at 50% 50%,transparent 50%,rgba(0,0,0,.55) 100%)}
-:is(body.home-on,body.fx-tv) .stage .tile .av::before{opacity:.28}
+:is(body.home-on:not(.no-home-tv),body.fx-tv) .stage .tile .av::before{opacity:.28}
 /* Vieille télé : neige en continu, glitch rare et léger (le dernier @keyframes du même nom l'emporte) */
-:is(body.home-on,body.fx-tv) .stage .tile .av::before{opacity:.32;mix-blend-mode:screen;animation:vhsGrain .18s steps(3) infinite}
-:is(body.home-on,body.fx-tv) .stage .tile .av img{animation-duration:7s}
-:is(body.home-on,body.fx-tv) .stage .tile:nth-child(2n) .av img{animation-duration:8.3s}
-:is(body.home-on,body.fx-tv) .stage .tile:nth-child(3n) .av img{animation-duration:6.4s}
-:is(body.home-on,body.fx-tv) .stage .tile .av-wrap{animation-duration:7s}
+:is(body.home-on:not(.no-home-tv),body.fx-tv) .stage .tile .av::before{opacity:.32;mix-blend-mode:screen;animation:vhsGrain .18s steps(3) infinite}
+:is(body.home-on:not(.no-home-tv),body.fx-tv) .stage .tile .av img{animation-duration:7s}
+:is(body.home-on:not(.no-home-tv),body.fx-tv) .stage .tile:nth-child(2n) .av img{animation-duration:8.3s}
+:is(body.home-on:not(.no-home-tv),body.fx-tv) .stage .tile:nth-child(3n) .av img{animation-duration:6.4s}
+:is(body.home-on:not(.no-home-tv),body.fx-tv) .stage .tile .av-wrap{animation-duration:7s}
 @keyframes avGlitchVhs{
   0%,78%,100%{clip-path:none;transform:none;filter:grayscale(1) contrast(1.2) brightness(.95) blur(.45px) drop-shadow(2px 0 rgba(255,30,90,.4)) drop-shadow(-2px 0 rgba(30,200,255,.4))}
   40%{transform:translateY(-1%)}
@@ -1934,7 +1956,7 @@ body.sandbox .call-banner{display:none!important}
   83%{filter:grayscale(1) contrast(1.2) brightness(.95) blur(.45px) drop-shadow(2px 0 rgba(255,30,90,.4)) drop-shadow(-2px 0 rgba(30,200,255,.4))}}
 @keyframes avShake{0%,79%,83%,100%{translate:0 0}80%{translate:-2px 0}81.5%{translate:2px 0}}
 /* L'anneau aussi : tout le bloc avatar + anneau en noir et blanc, et les lignes + la neige débordent jusqu'à l'anneau */
-:is(body.home-on,body.fx-tv):not(.calling) .stage .tile .av-wrap::after{content:"";position:absolute;inset:-14%;z-index:4;pointer-events:none;border-radius:50%;
+:is(body.home-on:not(.no-home-tv),body.fx-tv):not(.calling) .stage .tile .av-wrap::after{content:"";position:absolute;inset:-14%;z-index:4;pointer-events:none;border-radius:50%;
   background:
     repeating-linear-gradient(180deg,rgba(0,0,0,.4) 0 1.5px,transparent 1.5px 4px),
     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23n)'/%3E%3C/svg%3E") 0 0/120px 120px;
@@ -2114,7 +2136,7 @@ body.ink-bottom .home-panel.hp-free .hp-row.top10 .hp-row-t b{color:#6b3fb8!impo
 
 /* Paramètres › Bouton Discord : aperçu du bouton posé sur une barre de titre façon Discord */
 .dc-prev-bar{display:flex;align-items:center;gap:14px;height:34px;padding:0 12px;margin:4px 0 12px;border-radius:10px;background:#1e1f22;color:#b5bac1;font:600 12px var(--font, system-ui)}
-.dc-prev{display:inline-flex;align-items:center;justify-content:center;gap:6px;width:86px;height:22px;border-radius:999px;color:#fff;font:700 12px "Segoe UI",system-ui,sans-serif;
+.dc-prev{display:inline-flex;align-items:center;justify-content:center;gap:6px;width:86px;height:22px;border-radius:999px;color:#fff;font:700 12px "Hush Emoji","Segoe UI",system-ui,sans-serif;
   background:linear-gradient(135deg,var(--c1),var(--c2));box-shadow:inset 0 1px 0 rgba(255,255,255,.45),0 1px 4px rgba(0,0,0,.35)}
 .dc-prev i{width:7px;height:7px;border-radius:50%;background:#fff;box-shadow:0 0 6px #fff}
 .dc-prev.soft{border-radius:6px}
@@ -2149,3 +2171,51 @@ body #cursorSeg button[aria-pressed="true"] small{color:#1a1026!important}
 /* Écran de connexion plus haut que la fenêtre (assistant « Ma propre appli ») : il défile, sans couper le haut */
 .screen{overflow-y:auto;align-items:safe center;overscroll-behavior:contain}
 #screenCard:has(.myapp){margin-bottom:96px}
+
+/* Outils du stream en grand : réduire, masquer (en haut à droite, à côté du plein écran) */
+.feature-tools{position:absolute;right:52px;top:10px;display:flex;gap:6px;opacity:0;transition:opacity .2s;z-index:2}
+.feature-box:hover .feature-tools,.feature-tools:focus-within{opacity:1}
+.feature-tool{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;border:0;background:rgba(0,0,0,.55);color:#fff;cursor:pointer}
+.feature-tool:hover{background:rgba(0,0,0,.8)}
+.feature-tool svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+/* Streams réduits et masqués : en bas à droite, au-dessus de la barre d'appel */
+.feature-tray{position:absolute;right:16px;bottom:84px;z-index:30;display:flex;flex-direction:column;align-items:flex-end;gap:8px}
+.feature-tray[hidden]{display:none}
+.tray-mini{position:relative;width:220px;aspect-ratio:16/9;border:0;padding:0;border-radius:12px;overflow:hidden;background:#05060a;cursor:pointer;box-shadow:0 10px 30px rgba(0,0,0,.5)}
+.tray-mini video{width:100%;height:100%;object-fit:contain;display:block}
+.tray-mini video.mirror{transform:scaleX(-1)}
+.tray-mini span{position:absolute;left:8px;bottom:6px;font:600 12px var(--f-body);color:#fff;text-shadow:0 1px 4px rgba(0,0,0,.8)}
+.tray-hidden{border:0;border-radius:999px;padding:7px 14px;background:rgba(0,0,0,.6);color:#fff;font:600 12.5px var(--f-body);cursor:pointer}
+.tray-hidden:hover{background:rgba(0,0,0,.8)}
+.fg-cell:fullscreen,.av video.tilecam:fullscreen{border-radius:0;object-fit:contain;background:#000}
+/* Petits logos ronds même sur une caméra rectangulaire */
+.cam-badge,.live-badge,.eye-badge{width:auto!important;aspect-ratio:1}
+.tile.live .cam-badge{left:2%;translate:calc(100% + 3px) 0} /* la caméra juste à droite du logo d'écran */
+
+/* Statut : pastilles de couleur comme sur Discord */
+.st-pick{display:flex;flex-wrap:wrap;gap:6px}
+.st-opt{display:inline-flex;align-items:center;gap:7px;padding:6px 11px;border-radius:999px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.06);font:600 12.5px var(--f-body);cursor:pointer}
+.st-opt[aria-checked="true"]{background:var(--ui,#fff);color:var(--on-ui,#111);border-color:transparent}
+.st-dot{width:9px;height:9px;border-radius:50%;flex:none;background:#80848e}
+:is(.st-online,.st-is-online) .st-dot,.hm-person.st-online .st{background:#23a559}
+:is(.st-idle,.st-is-idle) .st-dot,.hm-person.st-idle .st{background:#f0b232}
+:is(.st-dnd,.st-is-dnd) .st-dot,.hm-person.st-dnd .st{background:#f23f43}
+:is(.st-offline,.st-is-offline) .st-dot,.hm-person.st-offline .st{background:#80848e}
+.st-auto .st-dot{box-shadow:0 0 0 2px rgba(255,255,255,.35)}
+.hp-status{display:flex;flex-direction:column;gap:8px;margin:4px 0 10px}
+/* Amis : sections bien séparées (demandes, mes amis, envoyées, suggestions) */
+.fr-sec{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:14px 2px 4px;padding-bottom:5px;border-bottom:1px solid rgba(127,127,127,.28);font:700 11.5px var(--f-body);letter-spacing:.07em;text-transform:uppercase;opacity:.85}
+.fr-sec:first-child{margin-top:4px}
+.fr-sec b{font-weight:600;letter-spacing:0;text-transform:none;opacity:.7}
+.hm-person.fr-sug{opacity:.85}
+.fr-sug-hint{margin:0 2px 4px;font-size:12px}
+/* Code ami : grand, gras, bien espacé, chiffres et lettres faciles à distinguer */
+#frCode{font-family:"Figtree","Segoe UI",system-ui,sans-serif;font-weight:800;font-size:15px;letter-spacing:.14em;font-variant-numeric:tabular-nums;white-space:nowrap}
+/* Volume du stream (sur le stream en grand) */
+.feature-vol{display:flex;align-items:center;gap:6px;height:34px;padding:0 10px;border-radius:10px;background:rgba(0,0,0,.55);color:#fff}
+.feature-vol[hidden]{display:none}
+.feature-vol svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.feature-vol input{width:90px}
+/* Vue stream : les pseudos sous les avatars ne se chevauchent plus (coupés avec « … ») */
+.stage.stream .name{max-width:calc(var(--st) + 12px)!important;overflow:hidden}
+.stage.stream .name span:first-child{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

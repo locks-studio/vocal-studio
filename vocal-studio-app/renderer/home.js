@@ -226,6 +226,11 @@ function drawAccountIn(acc) {
   who.append(chips);
   head.append(av, who);
   acc.append(head);
+  if (Home.friends) {
+    const st = h("div", "hp-status");
+    st.append(h("small", "hp-kicker", "Mon statut · " + STATUS_TXT[Home.friends.myStatus || "online"]), statusPicker());
+    acc.append(st);
+  }
   const list = h("div", "hp-list");
   if (isBot && state.status === "needs-login") list.append(hpAction("Lier mon compte", "Une page Discord s'ouvre, puis tu reviens ici tout seul", "link", () => window.studio.bot.login(), true));
   if (!isBot && info && !info.unreachable && !info.linked) list.append(hpAction("Lier au bot", "Pour « Ajouter le bot à la voc », Mes amis et le classement", "link", () => window.studio.bot.login()));
@@ -246,7 +251,7 @@ function drawAccountIn(acc) {
 // — Sur Hush : les membres de tes serveurs qui ont Hush (en ligne, en vocal) —
 function drawPeople() {
   const fr = Home.friends;
-  $("#frCode").textContent = fr ? fr.code : "…";
+  $("#frCode").textContent = fr ? fr.code.replace(/^(.{3})(.{3})$/, "$1 $2") : "…"; // en deux groupes, plus facile à lire et dicter
   $("#frHide").checked = !!(fr && fr.hideVoice);
   $("#frRank").checked = !(fr && fr.hideRank);
   stableFill($("#frList"), drawPeopleIn);
@@ -254,7 +259,9 @@ function drawPeople() {
 function drawPeopleIn(ppl) {
   const data = Home.data, fr = Home.friends;
   if (Home.frError) ppl.append(h("p", "hint", Home.frError));
+  const sec = (title, n) => { const x = h("div", "fr-sec"); x.append(h("span", "", title)); if (n != null) x.append(h("b", "", String(n))); ppl.append(x); };
   if (fr) {
+    if (fr.incoming.length) sec("Demandes reçues", fr.incoming.length);
     for (const p of fr.incoming) {
       const row = h("div", "hm-person");
       const t = h("div", "hm-ptext");
@@ -266,14 +273,17 @@ function drawPeopleIn(ppl) {
       ppl.append(row);
     }
     if (!fr.friends.length && !fr.incoming.length) ppl.append(h("p", "hint", "Donne ton code ami à quelqu'un, ou ajoute une personne de tes serveurs ci-dessous. Une fois la demande acceptée, vous voyez quand l'autre est en vocal."));
-    // Ceux qui sont en vocal d'abord
+    // Mes amis : ceux qui sont en vocal d'abord, puis en ligne, puis les autres
+    if (fr.friends.length) sec("Mes amis", `${fr.friends.filter((p) => p.online).length} en ligne · ${fr.friends.length}`);
     for (const p of [...fr.friends].sort((a, b) => !!b.voice - !!a.voice || !!b.online - !!a.online)) {
-      const row = h("div", "hm-person" + (p.online || p.voice ? " online" : ""));
+      const status = p.status || (p.online ? "online" : "offline");
+      const row = h("div", "hm-person st-" + status + (p.online || p.voice ? " online" : ""));
       const avw = h("div", "hm-pav");
       avw.append(avatarImg(p.avatar), h("i", "st"));
       const t = h("div", "hm-ptext");
       const v = p.voice;
-      t.append(h("b", "", p.name), h("small", "", v ? (v.call ? "📞 En appel privé" : `🔊 ${v.name}${v.guild ? " · " + v.guild : ""}`) : p.online ? "Hush ouvert" : "Hors ligne"));
+      const label = status === "dnd" ? "Ne pas déranger" : status === "idle" ? "Inactif" : p.online ? "En ligne" : "Hors ligne";
+      t.append(h("b", "", p.name), h("small", "", v ? (v.call ? "📞 En appel privé" : `🔊 ${v.name}${v.guild ? " · " + v.guild : ""}`) : label));
       row.append(avw, t);
       if (v && v.channelId) {
         row.classList.add("joinable");
@@ -302,6 +312,7 @@ function drawPeopleIn(ppl) {
       row.append(del);
       ppl.append(row);
     }
+    if (fr.outgoing.length) sec("Demandes envoyées", fr.outgoing.length);
     for (const p of fr.outgoing) {
       const row = h("div", "hm-person");
       const t = h("div", "hm-ptext");
@@ -315,9 +326,10 @@ function drawPeopleIn(ppl) {
   // Les personnes de tes serveurs qui ont Hush, pas encore ajoutées
   const known = new Set(fr ? [...fr.friends, ...fr.incoming, ...fr.outgoing].map((p) => p.id) : []);
   const others = ((data && data.people) || []).filter((p) => !known.has(p.id));
-  if (others.length) ppl.append(h("p", "hint", "Sur tes serveurs"));
+  // Suggestions : bien à part, ce ne sont pas (encore) tes amis
+  if (others.length) { sec("Suggestions · sur tes serveurs", others.length); ppl.append(h("p", "hint fr-sug-hint", "Des personnes de tes serveurs qui ont Hush. Ajoute-les pour les voir dans tes amis.")); }
   for (const p of others) {
-    const row = h("div", "hm-person" + (p.online ? " online" : ""));
+    const row = h("div", "hm-person fr-sug" + (p.online ? " online" : ""));
     const avw = h("div", "hm-pav");
     avw.append(avatarImg(p.avatar), h("i", "st"));
     const t = h("div", "hm-ptext");
@@ -346,13 +358,40 @@ async function friendOp(op, arg) {
   else {
     // Un ami vient d'arriver en vocal : petit message, où qu'on soit dans Hush
     const before = new Map(((Home.friends && Home.friends.friends) || []).map((p) => [p.id, p.voice]));
-    if (Home.friends) for (const p of r.data.friends) if (p.voice && !p.voice.call && !before.get(p.id) && before.has(p.id)) showToast(`${p.name} est en vocal dans ${p.voice.name}`);
+    if (Home.friends && r.data.status !== "dnd") for (const p of r.data.friends) if (p.voice && !p.voice.call && !before.get(p.id) && before.has(p.id)) showToast(`${p.name} est en vocal dans ${p.voice.name}`);
     const hadList = !!Home.friends;
     Home.friends = r.data; Home.frError = null;
     if (op === "add") showToast("Demande envoyée.");
     if (window.notifOnFriends) notifOnFriends(hadList ? before : null, r.data);
   }
+  drawStatusPick();
   if (!$("#home").hidden) drawHome();
+}
+// — Mon statut : automatique, ou choisi (en ligne, inactif, ne pas déranger, hors ligne) —
+const STATUS_TXT = { auto: "Automatique", online: "En ligne", idle: "Inactif", dnd: "Ne pas déranger", offline: "Hors ligne" };
+const STATUS_HINT = { auto: "En ligne en vocal, inactif sinon (ou après 10 min d'absence), hors ligne quand Hush est fermé", online: "Toujours en ligne tant que Hush est ouvert", idle: "Tes amis te voient inactif", dnd: "Pas de son ni de notification pour les invitations", offline: "Tes amis te voient hors ligne, et ne voient pas ton vocal" };
+function statusPicker() {
+  const fr = Home.friends, cur = (fr && fr.status) || "auto";
+  const box = h("div", "st-pick");
+  box.setAttribute("role", "radiogroup");
+  for (const k of Object.keys(STATUS_TXT)) {
+    const b = h("button", "st-opt st-" + (k === "auto" && fr ? "auto st-is-" + (fr.myStatus || "online") : k));
+    b.type = "button";
+    b.setAttribute("role", "radio");
+    b.setAttribute("aria-checked", String(cur === k));
+    b.title = STATUS_HINT[k];
+    b.append(h("i", "st-dot"), h("span", "", STATUS_TXT[k]));
+    b.onclick = () => friendOp("status", k);
+    box.append(b);
+  }
+  return box;
+}
+// Dans les paramètres (Compte › Connexion Discord) : le même choix
+function drawStatusPick() {
+  const box = typeof $ === "function" && $("#statusPick");
+  if (!box) return;
+  $("#statusRow").hidden = !Home.friends;
+  if (Home.friends) box.replaceChildren(...statusPicker().childNodes);
 }
 window.studio.friends.onChanged(() => { if (!MINI) friendOp("list"); });
 // Le code ami dans ce qu'on a collé : « Mon code ami : AB12CD », un lien, des espaces… on retrouve les 6 caractères
@@ -685,6 +724,19 @@ async function drawAdmin(force) {
     row.append(avatarImg(p.avatar), t);
     top.append(row);
   });
+  // Remise à zéro du classement : uniquement ici, à la main, avec deux confirmations (une sauvegarde est faite avant)
+  const reset = h("button", "ghost small", "Remettre à zéro");
+  reset.title = "Remet le classement de tout le monde à zéro (une copie est gardée sur le bot)";
+  reset.onclick = async () => {
+    const step = +(reset.dataset.step || 0) + 1;
+    reset.dataset.step = step;
+    if (step === 1) { reset.textContent = "Sûr ?"; return; }
+    if (step === 2) { reset.textContent = "Oui, tout effacer"; return; }
+    const r = await window.studio.admin("resetUsage");
+    showToast(r && r.error ? r.error : "Classement remis à zéro");
+    drawAdmin(true);
+  };
+  top.querySelector(".ad-head").append(reset);
   // Serveurs, du plus grand au plus petit
   const sv = card("Serveurs", s.servers.length);
   const big = Math.max(1, ...s.servers.map((g) => g.members));

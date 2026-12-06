@@ -10,6 +10,7 @@ const meTileId = () => (S.demo ? "me" : state.me && state.me.id);
 // La caméra / l'écran d'un membre : le mien, ou celui reçu d'un ami Hush
 function mediaOf(id, kind) {
   if (id === meTileId()) return Cap[kind];
+  if (kind === "cam" && typeof sandbox !== "undefined" && sandbox && sandbox.cams) return FakeCam.of(id);
   return typeof remoteMedia === "function" ? remoteMedia(id, kind) : null;
 }
 
@@ -37,6 +38,7 @@ function attachLocalMedia() {
     if (t.sfxLive !== undefined && live !== t.sfxLive) Sfx.play(live ? "streamOn" : "streamOff");
     t.sfxVid = vid; t.sfxLive = live;
     t.el.classList.toggle("has-feed", !!(cam || screen));
+    t.el.classList.toggle("cam-on", !!cam); // caméra Hush dans l'avatar (rectangle en Cinéma 3D)
   }
   $("#camBtn").classList.toggle("on", !!Cap.cam);
   $("#shareBtn").classList.toggle("on", !!Cap.screen);
@@ -124,6 +126,26 @@ async function toggleShare() {
 }
 // Sélecteur façon Discord : onglets Applications / Écrans, grandes vignettes, qualité, puis « Lancer le stream »
 const Share = { list: [], sel: null, tab: "apps" };
+// Qualité selon l'abonnement : gratuit 720p 30 i/s, Premium 1080p 60 i/s, Limitless (et les testeurs, tant qu'ils ont
+// ce rôle) 1440p 60 i/s. Le rôle vient du serveur du bot ; les administrateurs ont tout.
+const SHARE_TIERS = {
+  free: { res: ["720"], fps: ["30"], name: "Gratuit" },
+  premium: { res: ["720", "1080"], fps: ["30", "60"], name: "Premium" },
+  limitless: { res: ["720", "1080", "1440"], fps: ["30", "60"], name: "Limitless" },
+};
+function shareTier() {
+  const i = typeof Home !== "undefined" && Home.info;
+  if (!i) return "free";
+  if (i.admin || i.role === "limitless" || i.role === "testeur") return "limitless";
+  return i.role === "premium" ? "premium" : "free";
+}
+// Le réglage gardé, ramené à ce que l'abonnement permet (l'ancien choix « Source » devient le plus haut permis)
+function shareQuality() {
+  const t = SHARE_TIERS[shareTier()];
+  const res = t.res.includes(String(S.shareRes)) ? String(S.shareRes) : t.res[t.res.length - 1];
+  const fps = t.fps.includes(String(S.shareFps)) ? String(S.shareFps) : t.fps[t.fps.length - 1];
+  return { res, fps, tier: t };
+}
 function drawShare() {
   $("#shareTabs").querySelectorAll("button").forEach((b) => b.setAttribute("aria-selected", b.dataset.st === Share.tab));
   const grid = $("#shareGrid");
@@ -147,11 +169,18 @@ function drawShare() {
     grid.appendChild(b);
   });
   $("#shareGo").disabled = !Share.sel;
-  for (const [id, k] of [["#shareRes", "shareRes"], ["#shareFps", "shareFps"]]) $(id).querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", x.dataset.v === String(S[k] || (k === "shareRes" ? "1080" : "30"))));
+  const q = shareQuality();
+  for (const [id, k, list] of [["#shareRes", "res", q.tier.res], ["#shareFps", "fps", q.tier.fps]]) $(id).querySelectorAll("button").forEach((x) => {
+    const ok = list.includes(x.dataset.v);
+    x.setAttribute("aria-pressed", x.dataset.v === q[k]);
+    x.disabled = !ok;
+    x.title = ok ? "" : x.dataset.v === "1440" ? "Avec Limitless" : "Avec Premium ou Limitless";
+  });
+  $("#shareTier").textContent = `Abonnement ${q.tier.name} : jusqu'à ${q.tier.res[q.tier.res.length - 1]}p ${q.tier.fps[q.tier.fps.length - 1]} i/s` + (shareTier() === "limitless" ? "" : shareTier() === "premium" ? " · 1440p avec Limitless" : " · 1080p 60 i/s avec Premium, 1440p avec Limitless");
 }
 function goShare() { if (Share.sel) startShare(Share.sel); }
 $("#shareTabs").querySelectorAll("button").forEach((b) => (b.onclick = () => { Share.tab = b.dataset.st; drawShare(); }));
-for (const [id, k] of [["#shareRes", "shareRes"], ["#shareFps", "shareFps"]]) $(id).querySelectorAll("button").forEach((b) => (b.onclick = () => { S[k] = b.dataset.v; save(); drawShare(); }));
+for (const [id, k] of [["#shareRes", "shareRes"], ["#shareFps", "shareFps"]]) $(id).querySelectorAll("button").forEach((b) => (b.onclick = () => { if (b.disabled) return; S[k] = b.dataset.v; save(); drawShare(); }));
 $("#shareGo").onclick = goShare;
 $("#sharePickClose").onclick = () => ($("#sharePick").hidden = true);
 
@@ -161,8 +190,8 @@ async function startShare(src) {
   try {
     await window.studio.capture.pick({ id: src.id, audio });
     // Qualité choisie dans le sélecteur (comme « Résolution » et « Images/s » de Discord)
-    const res = String(S.shareRes || "1080"), fps = +(S.shareFps || 30);
-    const size = res === "720" ? { width: { max: 1280 }, height: { max: 720 } } : res === "1080" ? { width: { max: 1920 }, height: { max: 1080 } } : {};
+    const q = shareQuality(), res = q.res, fps = +q.fps;
+    const size = res === "720" ? { width: { max: 1280 }, height: { max: 720 } } : res === "1080" ? { width: { max: 1920 }, height: { max: 1080 } } : { width: { max: 2560 }, height: { max: 1440 } };
     Cap.screen = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: fps, ...size }, audio });
   } catch {
     window.studio.capture.pick(null);
@@ -324,3 +353,52 @@ if (CLIPS_ON && !MINI) {
   replayUi();
   if (S.replayAuto) replayStart();
 }
+
+/* — Fausse caméra des invités (mode Personnalisation) —
+   Pour régler la vue caméra sans vraie webcam : chaque invité choisi reçoit une petite vidéo animée (sa couleur,
+   une silhouette qui bouge, son pseudo), dessinée dans un canvas. Rien n'est envoyé : c'est le vocal simulé. */
+const FakeCam = {
+  list: new Map(), // id → { canvas, stream, name, hue }
+  timer: null,
+  of(id) {
+    const guests = state.members.filter((m) => m.id !== meTileId());
+    const i = guests.findIndex((m) => m.id === id);
+    if (i < 0 || (sandbox.cams === "half" && i % 2)) return null;
+    let f = this.list.get(id);
+    if (!f) {
+      const canvas = document.createElement("canvas");
+      canvas.width = 320; canvas.height = 180;
+      f = { canvas, stream: canvas.captureStream(15), name: guests[i].name, hue: hue(id), seed: Math.random() * 6 };
+      this.list.set(id, f);
+      this.draw(f, performance.now());
+      if (!this.timer) this.timer = setInterval(() => { const t = performance.now(); for (const x of this.list.values()) this.draw(x, t); }, 66);
+    }
+    return f.stream;
+  },
+  draw(f, t) {
+    const g = f.canvas.getContext("2d"), W = 320, H = 180, s = t / 1000 + f.seed;
+    const bg = g.createLinearGradient(0, 0, W, H);
+    bg.addColorStop(0, `hsl(${f.hue} 45% 30%)`); bg.addColorStop(1, `hsl(${(f.hue + 40) % 360} 50% 16%)`);
+    g.fillStyle = bg; g.fillRect(0, 0, W, H);
+    // Silhouette qui bouge un peu, comme quelqu'un devant sa webcam
+    const x = W / 2 + Math.sin(s * 0.9) * 18, y = H * 0.48 + Math.sin(s * 1.7) * 4;
+    g.fillStyle = `hsl(${f.hue} 35% 72%)`;
+    g.beginPath(); g.arc(x, y - 18, 30, 0, Math.PI * 2); g.fill();
+    g.beginPath(); g.ellipse(x, H + 10, 72, 62, 0, Math.PI, 0); g.fill();
+    g.fillStyle = "rgba(255,255,255,.85)"; g.font = "600 15px system-ui, sans-serif"; g.textBaseline = "top";
+    g.fillText(f.name + " · caméra test", 10, 10);
+  },
+  stop() {
+    clearInterval(this.timer); this.timer = null;
+    for (const f of this.list.values()) f.stream.getTracks().forEach((tr) => tr.stop());
+    this.list.clear();
+  },
+};
+if (!MINI) $("#sandboxCams").onclick = () => {
+  const next = { "": "half", half: "all", all: "" }[sandbox.cams || ""];
+  sandbox.cams = next;
+  FakeCam.stop(); // on repart de zéro : les vidéos se recréent pour les invités choisis
+  $("#sandboxCams").textContent = "Caméras : " + ({ half: "un sur deux", all: "tous", "": "aucune" })[next];
+  $("#sandboxCams").classList.toggle("on", !!next);
+  attachLocalMedia();
+};

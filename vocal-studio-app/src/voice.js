@@ -18,6 +18,7 @@ function toMember(vs) {
     avatarAnim: u.avatar && u.avatar.startsWith("a_") ? `https://cdn.discordapp.com/avatars/${u.id}/${u.avatar}.gif?size=256` : null,
     muted: !!(s.mute || s.self_mute || s.suppress),
     deaf: !!(s.deaf || s.self_deaf),
+    bot: !!u.bot, // pour « Masquer les bots »
     speaking: false,
   };
 }
@@ -99,6 +100,10 @@ class VoiceSession {
       const sel = await ipc.request("GET_SELECTED_VOICE_CHANNEL");
       this.setStatus("ready");
       if (sel) await this.watchChannel(sel.id);
+      // Filet de sécurité : déplacé par un modérateur, Discord ne prévient pas toujours (pas de VOICE_CHANNEL_SELECT).
+      // On revérifie le salon toutes les 5 s : sinon on resterait sur l'ancien salon, sans soi-même dedans.
+      clearInterval(this.resyncTimer);
+      this.resyncTimer = setInterval(() => { if (this.ipc === ipc) this.resync(); }, 5000);
     } catch (e) {
       if (this.ipc !== ipc) return;
       ipc.close();
@@ -108,6 +113,7 @@ class VoiceSession {
 
   stop() {
     this.stopped = true;
+    clearInterval(this.resyncTimer);
     clearTimeout(this.retry);
     if (this.ipc) this.ipc.close();
     this.ipc = null;
@@ -204,16 +210,38 @@ class VoiceSession {
     this.me = { id: u.id, name: u.global_name || u.username, avatar: u.avatar ? `https://cdn.discordapp.com/avatars/${u.id}/${u.avatar}.png?size=256` : null };
   }
 
+  // Le salon où je suis vraiment : s'il a changé (déplacé, quitté), on suit
+  async resync() {
+    if (this.resyncing || this.switching || !this.ipc) return;
+    this.resyncing = true;
+    try {
+      const sel = await this.ipc.request("GET_SELECTED_VOICE_CHANNEL");
+      const id = sel ? sel.id : null;
+      if (id !== (this.channel ? this.channel.id : null)) await this.watchChannel(id);
+    } catch {} finally { this.resyncing = false; }
+  }
+
   async watchChannel(channelId) {
     const ipc = this.ipc;
-    if (this.channel) {
-      for (const evt of CHANNEL_EVENTS) await ipc.unsubscribe(evt, { channel_id: this.channel.id });
-    }
+    // Changements rapprochés (déplacé deux fois de suite) : seul le dernier compte, et les événements de l'ancien
+    // salon qui arrivent pendant le changement sont ignorés (c'étaient eux qui remettaient les anciens membres)
+    const gen = this.watchGen = (this.watchGen || 0) + 1;
+    this.switching = true;
+    const old = this.channel;
     this.members.clear();
     this.channel = null;
-    if (!channelId) return this.emit();
+    try {
+      if (old) for (const evt of CHANNEL_EVENTS) await ipc.unsubscribe(evt, { channel_id: old.id }).catch(() => {});
+      if (gen !== this.watchGen) return;
+      if (!channelId) { this.switching = false; return this.emit(); }
+      await this.loadChannel(channelId, gen);
+    } finally { if (gen === this.watchGen) this.switching = false; }
+  }
 
+  async loadChannel(channelId, gen) {
+    const ipc = this.ipc;
     const ch = await ipc.request("GET_CHANNEL", { channel_id: channelId });
+    if (gen !== this.watchGen) return;
     let guild = null;
     if (ch.guild_id) {
       try { guild = (await ipc.request("GET_GUILD", { guild_id: ch.guild_id })).name; } catch {}
@@ -234,6 +262,8 @@ class VoiceSession {
       this.members.set(m.id, m);
     }
     for (const evt of CHANNEL_EVENTS) await ipc.subscribe(evt, { channel_id: channelId });
+    if (gen !== this.watchGen) return;
+    this.switching = false;
     this.emit();
   }
 
@@ -253,7 +283,7 @@ class VoiceSession {
         break;
       case "VOICE_STATE_CREATE":
       case "VOICE_STATE_UPDATE": {
-        if (this.isHushBot(data)) return;
+        if (this.switching || this.isHushBot(data)) return;
         const m = toMember(data);
         const old = this.members.get(m.id);
         if (old) m.speaking = old.speaking && !m.muted;
@@ -261,10 +291,14 @@ class VoiceSession {
         break;
       }
       case "VOICE_STATE_DELETE":
+        if (this.switching) return;
         this.members.delete(data.user && data.user.id);
+        // C'est moi qui quitte ce salon (déplacé ailleurs, ou déconnecté) : on va voir où je suis maintenant
+        if (this.me && data.user && data.user.id === this.me.id) this.resync();
         break;
       case "SPEAKING_START":
       case "SPEAKING_STOP": {
+        if (this.switching) return;
         const m = this.members.get(data.user_id);
         if (m) m.speaking = evt === "SPEAKING_START";
         break;

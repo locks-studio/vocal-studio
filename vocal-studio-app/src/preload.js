@@ -97,6 +97,7 @@ contextBridge.exposeInMainWorld("studio", {
     presence: (voice) => ipcRenderer.send("friends:presence", voice),
     onChanged: (fn) => ipcRenderer.on("friends:changed", () => fn()),
     onInvite: (fn) => ipcRenderer.on("friends:invite", (_e, inv) => fn(inv)),
+    notify: (title, body) => ipcRenderer.send("app:notify", { title, body }), // notification Windows
   },
   chat: {
     history: () => ipcRenderer.invoke("chat:history"),
