@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, safeStorage, shell, clipboard, desktopCapturer, screen, globalShortcut, Menu, Tray, nativeImage, Notification } = require("electron");
+const { app, BrowserWindow, ipcMain, safeStorage, shell, clipboard, desktopCapturer, screen, globalShortcut, Menu, Tray, nativeImage, Notification, powerMonitor } = require("electron");
 // ——— Sécurité : liens externes et pages ———
 // Liens ouverts hors de l'appli : seulement https:// et discord:// (jamais file:, ms-settings:, javascript:…),
 // même si une page ou un serveur piraté essayait d'en faire ouvrir un autre.
@@ -306,7 +306,15 @@ function toggleMini() {
     mini.showInactive(); // s'affiche sans voler le clavier au jeu
     placeMini();
   });
-  mini.on("closed", () => { mini = null; miniEditing = false; niriSticky.stop(); send("win:mini", false); sendMain("overlay:edit", false); });
+  // Windows : un jeu en plein écran (sans bordure) qui prend la main repasse devant les fenêtres « toujours au premier
+  // plan ». On remet l'overlay tout devant chaque seconde (sans voler le clavier : la fenêtre ne prend jamais le focus).
+  // Le plein écran « exclusif » de certains jeux ne laisse aucune fenêtre passer devant : voir le conseil des réglages.
+  const keepTop = process.platform === "win32" ? setInterval(() => {
+    if (!mini || mini.isDestroyed() || !mini.isVisible() || miniEditing) return;
+    mini.setAlwaysOnTop(true, "screen-saver");
+    mini.moveTop();
+  }, 1000) : null;
+  mini.on("closed", () => { clearInterval(keepTop); mini = null; miniEditing = false; niriSticky.stop(); send("win:mini", false); sendMain("overlay:edit", false); });
   niriSticky.start();
   return true;
 }
@@ -413,6 +421,13 @@ function tickUsage() {
   try { fs.writeFileSync(usageFile(), JSON.stringify(usage)); } catch {}
 }
 ipcMain.handle("usage:me", () => usage);
+// Notification Windows (invitation en vocal…) : un clic ramène Hush devant. Le renderer décide (pas en « ne pas déranger »).
+ipcMain.on("app:notify", (_e, n) => {
+  if (!Notification.isSupported() || !n || typeof n.title !== "string") return;
+  const note = new Notification({ title: n.title.slice(0, 120), body: String(n.body || "").slice(0, 300), icon: ICON, silent: true });
+  note.on("click", () => bringToFront());
+  note.show();
+});
 ipcMain.handle("usage:top", async () => {
   try { return await fetch(`${botStore.getServer().replace(/\/$/, "")}/usage/top`, { signal: AbortSignal.timeout(8000) }).then((r) => r.json()); }
   catch { return null; }
@@ -605,6 +620,16 @@ app.whenReady().then(() => {
   botLink.onVideo = (m) => sendMain("video:signal", m);
   // Un ami t'invite dans son vocal : notification dans Hush (et la fenêtre clignote dans la barre des tâches)
   botLink.onInvite = (inv) => { send("friends:invite", inv); if (win && !win.isDestroyed() && !win.isFocused()) win.flashFrame(true); };
+  // Absent depuis 10 min (ni souris ni clavier sur le PC) : le statut automatique passe à « inactif » pour les amis
+  let afkSent = null, afkWs = null;
+  setInterval(() => {
+    if (!botLink.ws || botLink.ws.readyState !== 1) return;
+    let afk = false;
+    try { afk = powerMonitor.getSystemIdleTime() >= 600; } catch {}
+    if (afk === afkSent && botLink.ws === afkWs) return;
+    afkSent = afk; afkWs = botLink.ws;
+    botLink.send({ type: "afk", afk });
+  }, 30_000).unref();
   useMode(data.mode);
   spotify = new SpotifySession(spotifyStore, (url) => safeOpen(url), (s) => {
     if (musicSource === "spotify") sendMusic(s);

@@ -17,7 +17,9 @@ function remoteMedia(id, kind) {
   for (const p of Rtc.peers.values()) {
     const r = Rtc.room.find((x) => x.cid === p.cid);
     const s = p.streams[kind];
-    if (r && r.id === id && r[kind] && s && s.getVideoTracks().some((t) => t.readyState === "live" && !t.muted)) return s;
+    // On ne regarde plus « muted » : WebRTC coupe la piste quand l'image ne bouge pas (écran fixe), et le stream
+    // disparaissait puis revenait toutes les quelques secondes (ou passait au noir). Seul l'arrêt réel compte.
+    if (r && r.id === id && r[kind] && s && s.getVideoTracks().some((t) => t.readyState === "live")) return s;
   }
   return null;
 }
@@ -57,7 +59,7 @@ function rtcPeer(cid) {
     const stream = e.streams[0];
     if (!stream) return;
     p.streams[p.kinds[stream.id] === "screen" ? "screen" : "cam"] = stream;
-    const refresh = () => attachLocalMedia();
+    const refresh = () => { attachLocalMedia(); streamAudioSync(); };
     e.track.addEventListener("unmute", refresh);
     e.track.addEventListener("mute", refresh);
     e.track.addEventListener("ended", refresh);
@@ -79,15 +81,33 @@ function rtcDrop(cid) {
   attachLocalMedia();
 }
 
-// Envoie à une connexion exactement ce que je montre (on ne transmet que l'image : la voix passe par Discord)
+// Débit maximum de l'image du partage d'écran selon la qualité choisie (sans ça, WebRTC reste vers 2,5 Mb/s et la
+// 1080p / 1440p était floue)
+const RTC_BITRATE = { 720: 2_500_000, 1080: 6_000_000, 1440: 10_000_000 };
+function rtcTune(sender, kind) {
+  try {
+    const prm = sender.getParameters();
+    if (!prm.encodings || !prm.encodings.length) prm.encodings = [{}];
+    const q = kind === "screen" && typeof shareQuality === "function" ? shareQuality() : null;
+    prm.encodings[0].maxBitrate = q ? RTC_BITRATE[q.res] || 6_000_000 : 1_500_000;
+    if (q) prm.encodings[0].maxFramerate = +q.fps;
+    prm.degradationPreference = kind === "screen" ? "maintain-resolution" : "balanced";
+    sender.setParameters(prm).catch(() => {});
+  } catch {}
+}
+// Envoie à une connexion exactement ce que je montre : l'image, et le son du partage d'écran s'il y en a
+// (la voix, elle, passe par Discord)
 function rtcTracks(p) {
   for (const kind of ["cam", "screen"]) {
     const stream = Cap[kind];
     if (p.sent[kind] && p.sent[kind].stream === stream) continue;
-    if (p.sent[kind]) { try { p.pc.removeTrack(p.sent[kind].sender); } catch {} p.sent[kind] = null; }
+    if (p.sent[kind]) { for (const sd of p.sent[kind].senders) { try { p.pc.removeTrack(sd); } catch {} } p.sent[kind] = null; }
     const track = stream && stream.getVideoTracks()[0];
     if (!track) continue;
-    p.sent[kind] = { stream, sender: p.pc.addTrack(track, stream) };
+    const senders = [p.pc.addTrack(track, stream)];
+    rtcTune(senders[0], kind);
+    if (kind === "screen") for (const a of stream.getAudioTracks()) senders.push(p.pc.addTrack(a, stream));
+    p.sent[kind] = { stream, senders };
   }
 }
 
@@ -101,7 +121,49 @@ function rtcSyncRoom() {
     rtcTracks(rtcPeer(r.cid));
   }
   for (const cid of [...Rtc.peers.keys()]) if (!want.has(cid)) rtcDrop(cid);
+  rtcWatchSync();
 }
+
+/* — Qui regarde mon stream (comme sur Discord) —
+   Chaque appli dit aux autres si elle affiche leur partage d'écran en grand en ce moment (fenêtre visible,
+   stream ni masqué ni réduit). Je vois donc qui me regarde dans la fenêtre de mon stream, et l'overlay met un
+   petit œil sur leur avatar. Le serveur relaie le message tel quel, comme la poignée de main. */
+function rtcWatching(id) {
+  if (document.hidden || typeof featureSource !== "function") return false;
+  const f = featureSource();
+  return !!(f && f.kind === "screen" && f.id === id && !$("#feature").hidden);
+}
+function rtcWatchSync() {
+  for (const p of Rtc.peers.values()) {
+    const r = Rtc.room.find((x) => x.cid === p.cid);
+    const w = !!(r && r.screen && rtcWatching(r.id));
+    if (w !== p.sentWatch) { p.sentWatch = w; rtcSend(p, { watch: w }); }
+  }
+  // Ceux qui regardent mon écran : seulement tant que je partage
+  const ids = Cap.screen ? [...Rtc.peers.values()].filter((p) => p.watchingMe).map((p) => (Rtc.room.find((x) => x.cid === p.cid) || {}).id).filter(Boolean) : [];
+  const key = [...new Set(ids)].join(",");
+  if (key === Rtc.watchKey) return;
+  Rtc.watchKey = key;
+  try { localStorage.setItem("hush-watchers", key); } catch {} // l'overlay le lit (même stockage, autre fenêtre)
+  drawWatchers(key ? key.split(",") : []);
+}
+// Dans la fenêtre de mon stream (et sur le cadre en grand quand c'est mon écran) : un œil, le nombre, les avatars
+function drawWatchers(ids) {
+  for (const box of document.querySelectorAll(".watchers")) {
+    box.textContent = "";
+    box.hidden = !ids.length;
+    if (!ids.length) continue;
+    box.title = "Regardent ton stream : " + ids.map((id) => (tiles.get(id) || { data: {} }).data.name || "?").join(", ");
+    box.insertAdjacentHTML("beforeend", '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>');
+    const n = document.createElement("b"); n.textContent = ids.length; box.append(n);
+    for (const id of ids.slice(0, 6)) {
+      const im = document.createElement("img"); im.alt = "";
+      im.src = (tiles.get(id) && tiles.get(id).data.avatar) || "assets/discord-logo.png";
+      box.append(im);
+    }
+  }
+}
+if (!MINI) document.addEventListener("visibilitychange", () => rtcWatchSync());
 
 if (!MINI) {
   window.studio.video.onSignal(async (m) => {
@@ -118,6 +180,7 @@ if (!MINI) {
     const d = m.data || {};
     if (!Rtc.room.some((x) => x.cid === m.from)) return; // pas (ou plus) dans mon salon
     if (d.reset) { rtcDrop(m.from); return rtcSyncRoom(); }
+    if (d.watch !== undefined) { rtcPeer(m.from).watchingMe = !!d.watch; rtcWatchSync(); return; }
     const p = rtcPeer(m.from);
     const pc = p.pc;
     try {
@@ -139,4 +202,35 @@ if (!MINI) {
   });
   // Au démarrage (ou après un rechargement) : le serveur renvoie le salon
   window.studio.video.state({ cam: false, screen: false });
+}
+
+/* — Le son des streams (partage d'écran avec « Son du PC ») —
+   Il se joue tout seul, comme sur Discord, tant que le stream n'est pas masqué. Volume pour chaque personne :
+   depuis le stream en grand, ou clic droit sur la personne (0 à 100 %, gardé d'une fois sur l'autre). */
+const StreamAudio = new Map(); // id → élément audio
+function streamVolume(id) { const v = (S.streamVol || {})[id]; return typeof v === "number" ? Math.max(0, Math.min(1, v)) : 1; }
+function setStreamVolume(id, v) {
+  S.streamVol = { ...(S.streamVol || {}), [id]: Math.max(0, Math.min(1, v)) };
+  save();
+  streamAudioSync();
+}
+function streamHasAudio(id) { const s = typeof remoteMedia === "function" && remoteMedia(id, "screen"); return !!(s && s.getAudioTracks().some((t) => t.readyState === "live")); }
+function streamAudioSync() {
+  if (MINI) return;
+  const want = new Map();
+  for (const p of Rtc.peers.values()) {
+    const r = Rtc.room.find((x) => x.cid === p.cid);
+    const s = r && remoteMedia(r.id, "screen");
+    if (!s || !s.getAudioTracks().length) continue;
+    if (typeof hiddenFeeds !== "undefined" && hiddenFeeds.has(r.id + "|screen")) continue; // stream masqué : muet
+    want.set(r.id, s);
+  }
+  for (const [id, a] of StreamAudio) if (!want.has(id) || a.srcObject !== want.get(id)) { a.pause(); a.srcObject = null; StreamAudio.delete(id); }
+  for (const [id, s] of want) {
+    let a = StreamAudio.get(id);
+    if (!a) { a = new Audio(); a.autoplay = true; a.srcObject = s; StreamAudio.set(id, a); a.play().catch(() => {}); }
+    a.volume = streamVolume(id);
+    a.muted = a.volume === 0;
+  }
+  if (typeof drawStreamVol === "function") drawStreamVol();
 }

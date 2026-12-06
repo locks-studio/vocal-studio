@@ -199,6 +199,20 @@ function renderUserMenu(m) {
     range.oninput = () => { lab.querySelector("output").textContent = range.value + " %"; S.userGain[id] = +range.value / 100; save(); };
     vol.append(lab, range);
     el.appendChild(vol);
+    // Son de son stream (partage d'écran avec le son du PC) : volume pour toi seulement
+    if (typeof streamHasAudio === "function" && streamHasAudio(id)) {
+      const sv = document.createElement("div");
+      sv.className = "um-vol";
+      const sval = Math.round(streamVolume(id) * 100);
+      const sl = document.createElement("label");
+      sl.innerHTML = `<span>Volume du stream</span><output>${sval} %</output>`;
+      const sr = document.createElement("input");
+      sr.type = "range"; sr.min = 0; sr.max = 100; sr.value = sval;
+      sr.setAttribute("aria-label", "Volume du stream");
+      sr.oninput = () => { sl.querySelector("output").textContent = sr.value + " %"; setStreamVolume(id, +sr.value / 100); };
+      sv.append(sl, sr);
+      el.appendChild(sv);
+    }
   }
   // Seulement si la personne a une photo propre à ce serveur (le bot envoie alors aussi celle de base)
   if (m.avatarUser) el.appendChild(umItem("Photo de profil de base", {

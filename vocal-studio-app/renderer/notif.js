@@ -127,9 +127,15 @@ addEventListener("pointerdown", (e) => { if (Notif.open && !e.target.closest("#n
 addEventListener("keydown", (e) => { if (e.key === "Escape" && Notif.open) notifShow(false); });
 
 // Invitation d'un ami : notification + petit message avec un bouton pour y aller tout de suite
+// En « ne pas déranger » : l'invitation arrive quand même dans la cloche, mais sans son ni notification Windows
 if (!MINI) window.studio.friends.onInvite((inv) => {
   notifAdd({ kind: "invite", from: inv.from, voice: inv.voice });
-  showToast(`${inv.from.name} t'invite à rejoindre ${inv.voice.name || "son vocal"} · ouvre la cloche 🔔 pour y aller`);
+  const where = inv.voice.name || "son vocal";
+  const dnd = typeof Home !== "undefined" && Home.friends && Home.friends.status === "dnd";
+  if (dnd) return;
+  Sfx.play("notif");
+  showToast(`${inv.from.name} t'invite à rejoindre ${where} · ouvre la cloche 🔔 pour y aller`);
+  window.studio.friends.notify(`${inv.from.name} t'invite en vocal`, `Rejoins ${where}${inv.voice.guild ? " · " + inv.voice.guild : ""} : clique pour ouvrir Hush`);
 });
 
 // Appelé par la liste d'amis à chaque mise à jour : nouvelles demandes, amis qui arrivent en vocal

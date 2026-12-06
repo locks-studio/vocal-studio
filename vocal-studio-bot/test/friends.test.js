@@ -58,6 +58,32 @@ assert.equal(f.op(A, "list").friends.length, 0);
 assert.equal(f.op(C, "list").outgoing.length, 0);
 assert.throws(() => f.op(B, "list"), /inconnu/);
 f.touch({ id: B, name: "Ami" });
+// Statut : auto (en vocal = en ligne, sinon ou absent = inactif, Hush fermé = hors ligne), ou choisi
+{
+  const on = new Set(["s1", "s2"]), afk = new Set(), voice = new Map();
+  const s = new Friends(file + ".st", { isOnline: (id) => on.has(id), isAfk: (id) => afk.has(id), voiceOf: (id) => voice.get(id) || null });
+  s.touch({ id: "s1", name: "Un" }); s.touch({ id: "s2", name: "Deux" });
+  s.op("s1", "add", s.db.s2.code); s.op("s2", "accept", "s1");
+  const seen = () => s.op("s2", "list").friends[0];
+  assert.equal(seen().status, "idle", "Hush ouvert sans vocal : inactif");
+  voice.set("s1", { channelId: "123456", name: "Salon" });
+  assert.equal(seen().status, "online", "en vocal : en ligne");
+  afk.add("s1");
+  assert.equal(seen().status, "idle", "absent : inactif");
+  afk.delete("s1");
+  assert.equal(s.op("s1", "status", "dnd").myStatus, "dnd");
+  assert.equal(seen().status, "dnd");
+  s.op("s1", "status", "offline");
+  assert.equal(seen().status, "offline", "invisible : vu hors ligne");
+  assert.equal(seen().voice, null, "invisible : vocal caché");
+  assert.equal(seen().online, false);
+  s.op("s1", "status", "auto");
+  on.delete("s1");
+  assert.equal(seen().status, "offline", "Hush fermé : hors ligne");
+  assert.throws(() => s.op("s1", "status", "pirate"), /inconnu/);
+  clearTimeout(s.timer);
+  fs.rmSync(file + ".st", { force: true });
+}
 // Rechargement depuis le disque
 clearTimeout(f.timer);
 fs.writeFileSync(file, JSON.stringify(f.db));

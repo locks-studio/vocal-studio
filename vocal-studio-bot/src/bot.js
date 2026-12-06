@@ -22,6 +22,7 @@ class StudioBot extends EventEmitter {
     this.hookAvatars = new Map(); // « salon:pseudo » → photo du compte (messages écrits depuis Hush)
     this.lastSend = new Map();
     this.owners = new Set();
+    this.isHushUser = () => false; // remplacé par le serveur : cette personne a-t-elle Hush ouvert ?
     this.makeClient(true);
   }
 
@@ -119,6 +120,7 @@ class StudioBot extends EventEmitter {
           avatarUserAnim: m.avatar && m.user.avatar && m.user.avatar.startsWith("a_") ? m.user.displayAvatarURL({ size: 256, extension: "gif" }) : undefined,
           muted: !!(m.voice.selfMute || m.voice.serverMute || m.voice.suppress),
           deaf: !!(m.voice.selfDeaf || m.voice.serverDeaf),
+          bot: !!m.user.bot, // pour « Masquer les bots » dans Hush
           video: !!m.voice.selfVideo,
           stream: !!m.voice.streaming,
           speaking: speaking.has(m.id),
@@ -434,6 +436,13 @@ class StudioBot extends EventEmitter {
     if (oldS.id === newS.id && oldS.channelId !== newS.channelId) {
       const set = this.speaking.get(guild.id);
       if (set) set.delete(newS.id);
+    }
+    // Quelqu'un qui a Hush ouvert est déplacé (ou change de salon) sur ce serveur : le bot le suit, sinon Hush
+    // montrerait encore l'ancien salon. Seulement si plus personne avec Hush ne reste dans l'ancien salon.
+    if (chanId && oldS.id === newS.id && oldS.channelId === chanId && newS.channel && newS.channelId !== chanId && this.isHushUser(newS.id)) {
+      const old = guild.channels.cache.get(chanId);
+      const stays = old ? old.members.some((m) => m.id !== newS.id && this.isHushUser(m.id)) : false;
+      if (!stays) this.join(newS.channel).catch((e) => console.warn("Suivre après un déplacement :", e.message));
     }
     this.emit("change");
   }

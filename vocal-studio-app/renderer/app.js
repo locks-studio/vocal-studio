@@ -22,7 +22,7 @@ const SHAPES = {
   squircle: { r: "30%", c: "none" },
 };
 const DEFAULTS = { skin: "nuit", layout: "strip", shape: "round", bg: "pinkspace", glow: 25, speed: 1, accent: null, names: true, cards: true, hideMuted: false, panel: true, demo: false, players: 99,
-  ring: "solid", pixel: false, camera: true, bgImage: null, bgColor: "#fcbbdd", bgColor2: "#9b7bff", bgZoom: 1, ringColor2: "#7c6cff", musicOn: true, lyricsOn: false, lyricsFx: "relief", lyricsSize: "1", lyricsEnergy: "1", lyricsColor: "accent", lyricsMixOff: [], lyricsPush: false, musicSource: "pc", volume: 0.8, playerColor: "accent", playerBg: "gradient", playerStyle: "card", zoom: 0.55, tab: "general", chanNames: {}, playerW: null, playerPos: null, autoHide: true, font: "Chomsky", showMe: false, ringColor: null, ringFrom: "origin", voiceMin: 0.4, avShadow: false, bgBlur: 0, blurType: "gaussian", musicTitle: "MADARA-OST", musicCover: null, userPresets: [], notes: {}, userGain: {}, userVol: {}, localMuted: {}, hiddenUsers: [], avBase: [], clipAudio: true, namePos: "top", nameSize: 1, freePos: {}, squash: true, history: [], nameMask: "none", glitch: "off", glitchAmt: 0.5, glitchVoice: true, joinAnim: "pop", avOutline: false, avOutlineAuto: false, nameHover: true, vertNameTop: false, glitchStyle: "rgb", perf: "auto", chanStats: {}, favChans: [], homeSide: "top", homeBg: 1, homeVeilMode: "fade", bgFade: 0, uiDa: "home", nameFit: false, sbGuests: 7, nameShift: 0, friendColors: {}, camView: "tile", camDevice: "", clipLen: "30", clipSource: "screen", replayAuto: false, reports: false, onboarded: false, adminView: true, avAnim: "db", menuFixed: true, fxTv: false, avOutlineColor: "black", avOutlineCustom: "#ff4fa3", cursor: "system", cursorColor: "#ffffff", cursorSize: 24, cursorImg: null, myCursors: [], richPresence: true, sfx: true, sfxVol: 0.7, bgFit: "cover", bgPanX: 0.5, bgPanY: 0.5,
+  ring: "solid", pixel: false, camera: true, bgImage: null, bgColor: "#fcbbdd", bgColor2: "#9b7bff", bgZoom: 1, ringColor2: "#7c6cff", musicOn: true, lyricsOn: false, lyricsFx: "relief", lyricsSize: "1", lyricsEnergy: "1", lyricsColor: "accent", lyricsMixOff: [], lyricsPush: false, musicSource: "pc", volume: 0.8, playerColor: "accent", playerBg: "gradient", playerStyle: "card", zoom: 0.55, tab: "general", chanNames: {}, playerW: null, playerPos: null, autoHide: true, font: "Chomsky", showMe: false, ringColor: null, ringFrom: "origin", voiceMin: 0.4, avShadow: false, bgBlur: 0, blurType: "gaussian", musicTitle: "MADARA-OST", musicCover: null, userPresets: [], notes: {}, userGain: {}, userVol: {}, localMuted: {}, hiddenUsers: [], avBase: [], clipAudio: true, namePos: "top", nameSize: 1, freePos: {}, squash: true, history: [], nameMask: "none", glitch: "off", glitchAmt: 0.5, glitchVoice: true, joinAnim: "pop", avOutline: false, avOutlineAuto: false, nameHover: true, vertNameTop: false, glitchStyle: "rgb", perf: "auto", chanStats: {}, favChans: [], homeSide: "top", homeBg: 1, homeVeilMode: "fade", bgFade: 0, uiDa: "home", nameFit: false, sbGuests: 7, nameShift: 0, friendColors: {}, camView: "tile", camDevice: "", clipLen: "30", clipSource: "screen", replayAuto: false, reports: false, onboarded: false, adminView: true, avAnim: "db", menuFixed: true, fxTv: false, homeTv: true, hideBots: false, camRound: false, streamPos: "top", avOutlineColor: "black", avOutlineCustom: "#ff4fa3", cursor: "system", cursorColor: "#ffffff", cursorSize: 24, cursorImg: null, myCursors: [], richPresence: true, sfx: true, sfxVol: 0.7, bgFit: "cover", bgPanX: 0.5, bgPanY: 0.5,
   // Overlay en jeu : emplacement (coin + décalage, en pixels), taille, écran, et ce qu'il affiche
   ov: { pos: "tl", x: 24, y: 24, w: 280, h: 420, screen: 0, layout: "column", ring: "same", names: true, anim: true, onlyTalk: false, hideMuted: false, opacity: 1 } };
 // Anciennes valeurs par défaut : un réglage jamais touché passe une fois aux nouvelles valeurs de base
@@ -105,7 +105,7 @@ function createTile(m) {
   const el = document.createElement("div");
   el.className = "tile";
   el.dataset.id = m.id;
-  el.innerHTML = `<div class="av-wrap"><div class="av-drop"></div><div class="aura"><i></i><i></i><i></i></div><div class="ring"></div><div class="av"></div><div class="cam-badge" title="Caméra allumée"><svg viewBox="0 0 24 24"><rect x="3" y="7" width="12" height="10" rx="2"/><path d="M15 11l6-3v8l-6-3z"/></svg></div><div class="live-badge" title="Stream (partage d'écran)">STREAM</div><div class="mute-badge" title="Muet"><svg class="i-mic" viewBox="0 0 24 24"><path d="M12 4a3 3 0 0 0-3 3v4a3 3 0 0 0 6 0V7a3 3 0 0 0-3-3zM6 11a6 6 0 0 0 12 0M4 4l16 16"/></svg><svg class="i-deaf" viewBox="0 0 24 24"><path d="M4 15v-3a8 8 0 0 1 16 0v3"/><rect x="3.5" y="14" width="4" height="6" rx="1.5"/><rect x="16.5" y="14" width="4" height="6" rx="1.5"/><path d="M3 3l18 18"/></svg></div></div>
+  el.innerHTML = `<div class="av-wrap"><div class="av-drop"></div><div class="aura"><i></i><i></i><i></i></div><div class="ring"></div><div class="av"></div><div class="cam-badge" title="Caméra allumée"><svg viewBox="0 0 24 24"><rect x="3" y="7" width="12" height="10" rx="2"/><path d="M15 11l6-3v8l-6-3z"/></svg></div><div class="live-badge" title="En stream (partage d'écran)"><svg viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="12" rx="2"/><path d="M8.5 20h7M12 16.5V20"/></svg></div><div class="eye-badge" title="Regarde ton stream"><svg viewBox="0 0 24 24"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></div><div class="mute-badge" title="Muet"><svg class="i-mic" viewBox="0 0 24 24"><path d="M12 4a3 3 0 0 0-3 3v4a3 3 0 0 0 6 0V7a3 3 0 0 0-3-3zM6 11a6 6 0 0 0 12 0M4 4l16 16"/></svg><svg class="i-deaf" viewBox="0 0 24 24"><path d="M4 15v-3a8 8 0 0 1 16 0v3"/><rect x="3.5" y="14" width="4" height="6" rx="1.5"/><rect x="16.5" y="14" width="4" height="6" rx="1.5"/><path d="M3 3l18 18"/></svg></div></div>
     <div class="bars">${"<i></i>".repeat(5)}</div>
     <div class="name"><span></span><span class="chips"></span></div>`;
   const t = { el, bars: [...el.querySelectorAll(".bars i")], chips: el.querySelector(".chips"), lvl: 0, seed: Math.random() * 10, ringPhase: tiles.size % 2, data: {} };
@@ -330,7 +330,8 @@ function syncTiles() {
   for (const m of state.members) if (heard(m)) lastSpoke.set(m.id, now);
   for (const m of state.members) if (typeof m.level === "number") peak.set(m.id, Math.max(lvlOf(m), (peak.get(m.id) || 0) * 0.97));
   // Membres masqués au clic droit : absents de la scène
-  const ordered = state.members.filter((m) => !S.hiddenUsers.includes(m.id)).sort((a, b) => (b.id === meId) - (a.id === meId));
+  // « Masquer les bots » : même quand ils parlent (musique, TTS…)
+  const ordered = state.members.filter((m) => !S.hiddenUsers.includes(m.id) && !(S.hideBots && m.bot)).sort((a, b) => (b.id === meId) - (a.id === meId));
   const recent = (m) => m.id === meId || now - (lastSpoke.get(m.id) || 0) < 10_000;
   // Les plus forts (en dB) d'abord parmi ceux qui viennent de parler, puis les autres
   const loudFirst = ordered.filter(recent).sort((a, b) => (b.id === meId) - (a.id === meId) || (peak.get(b.id) || 0) - (peak.get(a.id) || 0));
@@ -364,12 +365,21 @@ function syncTiles() {
   // Couleurs bien différentes d'un joueur à l'autre, en partant du bleu Discord pour toi
   list.forEach((m, i) => tiles.get(m.id).el.querySelector(".av").style.setProperty("--h", PLAYER_HUES[i % PLAYER_HUES.length]));
   if (typeof attachLocalMedia === "function") attachLocalMedia();
+  if (MINI) applyWatchers();
   // Bouton « Afficher les joueurs masqués »
   const nh = state.members.filter((m) => S.hiddenUsers.includes(m.id)).length;
   $("#showHidden").hidden = !nh || MINI;
   $("#showHidden").textContent = `Afficher ${nh > 1 ? `les ${nh} joueurs masqués` : "le joueur masqué"}`;
   layout();
 }
+
+// Overlay : un petit œil sur l'avatar de ceux qui regardent mon stream (la fenêtre principale l'écrit dans le stockage)
+function applyWatchers() {
+  let ids = [];
+  try { ids = (localStorage.getItem("hush-watchers") || "").split(",").filter(Boolean); } catch {}
+  for (const t of tiles.values()) t.el.classList.toggle("watching", ids.includes(t.data.id));
+}
+if (MINI) addEventListener("storage", (e) => { if (e.key === "hush-watchers") applyWatchers(); });
 
 /* ——— En-tête, barre d'appel, écrans ——— */
 const STATUS = {
@@ -648,11 +658,12 @@ function setSandbox(on, quiet) {
     sandbox = { real: state, talk: true, guests: false, me, phase: 0 };
     state = { status: "demo", error: null, me, channel: { id: "sandbox", name: "Personnalisation", guild: "Hush" },
       members: [{ ...me, muted: false, deaf: false, speaking: false }], settings: { mute: false, deaf: false } };
-    sandbox.timer = setInterval(sandboxTick, 380);
+    sandbox.timer = setInterval(sandboxTick, 380); $("#sandboxCams").textContent = "Caméras : aucune"; $("#sandboxCams").classList.remove("on");
     Home.forced = false;
     if (!quiet) { S.panel = true; apply(); dockSettings(); } // paramètres sur le côté : on voit le résultat en direct
   } else if (!on && sandbox) {
     const real = sandbox.real;
+    if (typeof FakeCam !== "undefined") FakeCam.stop(); // fausses caméras des invités
     sandbox = null;
     onVoiceState(real);
     window.studio.voice.state().then((s) => { if (!sandbox && !S.demo) onVoiceState(s); }).catch(() => {});
@@ -857,6 +868,8 @@ function layout() {
   const vert = !!S.vertical && ["strip", "film", "plunge", "cinema", "grid", "discord"].includes(L);
   stage.className = "stage " + (L === "film" ? "cinema film" : L === "plunge" ? "cinema film plunge" : L) + (vert ? " vertical" : "");
   renderFeature(feat);
+  if (typeof rtcWatchSync === "function" && !MINI) rtcWatchSync(); // je regarde (ou plus) le stream d'un ami
+  if (typeof streamAudioSync === "function" && !MINI) streamAudioSync(); // le son des streams suit (masqué = muet)
   mainEl.classList.toggle("cam-move", camLayout());
   if (!camLayout()) { view.lock = null; view.y = 0; }
   const n = Math.max(1, tiles.size);
@@ -960,9 +973,17 @@ let featPin = ""; // « id|kind » choisi à la main dans le sélecteur
 const camsIn3D = () => S.camView === "film" && feeds().some((f) => f.kind === "cam");
 // Caméras gardées dans les avatars (Cinéma 3D, ou « Dans ma disposition ») : pas de vue stream pour elles
 const camInTile = (f) => f.kind === "cam" && (S.camView === "film" || S.camView === "tile");
+// Streams masqués ou réduits par l'utilisateur (le temps de l'appel : un stream qui s'arrête est oublié)
+const hiddenFeeds = new Set(), minFeeds = new Set();
+const feedKey = (f) => `${f.id}|${f.kind}`;
+function shownFeeds() {
+  const all = feeds(), live = new Set(all.map(feedKey));
+  for (const set of [hiddenFeeds, minFeeds]) for (const k of set) if (!live.has(k)) set.delete(k);
+  return all.filter((f) => !camInTile(f) && !hiddenFeeds.has(feedKey(f)) && !minFeeds.has(feedKey(f)));
+}
 function featureSource() {
   if (MINI || ["discord", "lyrics"].includes(S.layout)) return null;
-  const list = feeds().filter((f) => !camInTile(f));
+  const list = shownFeeds();
   // Ordre : le flux choisi, l'écran d'un ami, le mien, la caméra d'un ami, la mienne
   return list.find((f) => `${f.id}|${f.kind}` === featPin) || list.find((f) => f.kind === "screen" && !f.mine)
     || list.find((f) => f.kind === "screen") || list.find((f) => !f.mine) || list[0] || null;
@@ -1001,7 +1022,9 @@ function renderCamGrid(all) {
 function renderFeature(f) {
   const box = $("#feature");
   box.hidden = !f;
-  const all = f ? feeds().filter((x) => !camInTile(x)) : [];
+  drawTray();
+  $("#featureBox").classList.toggle("mine-screen", !!(f && f.mine && f.kind === "screen"));
+  const all = f ? shownFeeds() : [];
   const grid = !!f && camGrid(all);
   stage.classList.toggle("cams-only", grid && allCams(all));
   $("#featureGrid").hidden = !grid;
@@ -1013,6 +1036,7 @@ function renderFeature(f) {
   const v = $("#featureVideo");
   if (key === featKey && listKey === featList && (!f || v.srcObject === f.stream)) return;
   featKey = key; featList = listKey;
+  queueMicrotask(() => { if (typeof drawStreamVol === "function") drawStreamVol(); });
   if (!f) { v.srcObject = null; return; }
   const t = tiles.get(f.id);
   const name = t ? t.data.name : "";
@@ -1043,7 +1067,55 @@ function renderFeature(f) {
   }
 }
 $("#featureFull").onclick = () => (document.fullscreenElement ? document.exitFullscreen() : $("#featureBox").requestFullscreen().catch(() => {}));
-$("#featureBox").ondblclick = () => $("#featureFull").onclick();
+$("#featureBox").ondblclick = (e) => { if (!e.target.closest(".feature-tools, .feature-full")) $("#featureFull").onclick(); };
+// Volume du stream affiché en grand (s'il a du son et que ce n'est pas le mien)
+function drawStreamVol() {
+  const box = $("#featureVol"), [id, kind] = (featKey || "").split("|");
+  const show = kind === "screen" && id !== meTileId() && streamHasAudio(id);
+  box.hidden = !show;
+  if (show && document.activeElement !== box.querySelector("input")) box.querySelector("input").value = Math.round(streamVolume(id) * 100);
+}
+$("#featureVol").querySelector("input").oninput = (e) => { const [id] = featKey.split("|"); setStreamVolume(id, +e.target.value / 100); };
+$("#featureVol").addEventListener("dblclick", (e) => e.stopPropagation());
+// Réduire / masquer le stream affiché en grand
+$("#featureMin").onclick = () => { if (featKey && featKey !== "grid") { minFeeds.add(featKey); if (featPin === featKey) featPin = ""; layout(); } };
+$("#featureHide").onclick = () => { if (featKey && featKey !== "grid") { hiddenFeeds.add(featKey); if (featPin === featKey) featPin = ""; layout(); showToast("Stream masqué · le bouton en bas à droite le réaffiche"); } };
+// Les streams réduits (petites vignettes vivantes) et masqués (pastilles) en bas à droite : un clic les remet en grand
+function drawTray() {
+  let tray = $("#featureTray");
+  if (!tray) { tray = el("div", { class: "feature-tray", id: "featureTray" }); mainEl.appendChild(tray); }
+  const all = feeds(), mins = all.filter((f) => minFeeds.has(feedKey(f))), hid = all.filter((f) => hiddenFeeds.has(feedKey(f)));
+  const key = mins.map(feedKey).join(",") + "/" + hid.map(feedKey).join(",") + "/" + mins.map((f) => f.stream.id).join(",");
+  tray.hidden = MINI || (!mins.length && !hid.length);
+  if (tray.dataset.key === key) return;
+  tray.dataset.key = key;
+  tray.textContent = "";
+  const nameOf = (f) => (f.mine ? (f.kind === "screen" ? "Ton écran" : "Toi") : (tiles.get(f.id) || { data: {} }).data.name || "");
+  const back = (f, set) => { set.delete(feedKey(f)); featPin = feedKey(f); layout(); };
+  for (const f of mins) {
+    const b = el("button", { class: "tray-mini", title: "Remettre en grand" });
+    const v = el("video", {});
+    Object.assign(v, { muted: true, autoplay: true, playsInline: true });
+    v.srcObject = f.stream; v.classList.toggle("mirror", f.kind === "cam" && f.mine); v.play().catch(() => {});
+    b.append(v, el("span", {}, nameOf(f)));
+    b.onclick = () => back(f, minFeeds);
+    tray.appendChild(b);
+  }
+  for (const f of hid) {
+    const b = el("button", { class: "tray-hidden", title: "Réafficher ce stream" }, `${f.kind === "screen" ? "Stream" : "Caméra"} de ${nameOf(f)} masqué · Afficher`);
+    b.onclick = () => back(f, hiddenFeeds);
+    tray.appendChild(b);
+  }
+}
+// Double-clic sur une caméra (dans un avatar ou dans la grille) : plein écran
+stage.addEventListener("dblclick", (e) => {
+  const v = e.target.closest(".tile") && e.target.closest(".tile").querySelector("video.tilecam");
+  if (v) { e.stopPropagation(); (document.fullscreenElement ? document.exitFullscreen() : v.requestFullscreen()).catch(() => {}); }
+});
+$("#featureGrid").addEventListener("dblclick", (e) => {
+  const c = e.target.closest(".fg-cell");
+  if (c) (document.fullscreenElement ? document.exitFullscreen() : c.requestFullscreen()).catch(() => {});
+});
 function placeStream() {
   const W = stage.clientWidth, H = stage.clientHeight;
   const list = [...tiles.values()];
@@ -1052,9 +1124,14 @@ function placeStream() {
   const gap = 18;
   const size = Math.round(Math.max(30, Math.min(H * 0.13, (W * 0.92 - (n - 1) * gap) / n, 96 * Math.max(0.6, S.zoom))));
   const nameH = Math.max(14, size * 0.2) + 6;
-  const rowY = H - nameH - size - Math.max(10, H * 0.025);
+  // Streams en haut (avatars dessous) ou en bas (avatars dessus) : les avatars ne disparaissent jamais
+  const bottom = S.streamPos === "bottom";
+  const edge = Math.max(10, H * 0.025);
+  const rowY = bottom ? edge + (document.body.classList.contains("name-top") ? nameH : 0) : H - nameH - size - edge;
+  const featTop = bottom ? rowY + size + nameH + 16 : Math.max(12, H * 0.03);
   stage.style.setProperty("--st", size + "px");
-  stage.style.setProperty("--feat-h", Math.max(120, rowY - Math.max(12, H * 0.03) - 16) + "px");
+  stage.style.setProperty("--feat-h", Math.max(120, bottom ? H - featTop - Math.max(12, H * 0.03) : rowY - featTop - 16) + "px");
+  $("#feature").style.top = stage.classList.contains("cams-only") ? "" : featTop + "px"; // que des caméras : elles prennent tout
   const total = n * size + (n - 1) * gap;
   list.forEach((t, i) => {
     t.el.style.left = (W - total) / 2 + i * (size + gap) + "px";
@@ -1072,7 +1149,7 @@ Object.entries(SKINS).forEach(([k, v]) => {
   b.onclick = () => { S.skin = k; S.accent = null; apply(); };
   skinsEl.appendChild(b);
 });
-const SEGS = [["#namePosSeg", "namePos"], ["#layoutSeg", "layout"], ["#shapeSeg", "shape"], ["#ringSeg", "ring"], ["#ringFromSeg", "ringFrom"], ["#blurTypeSeg", "blurType"], ["#bgSeg", "bg"], ["#musicSrcSeg", "musicSource"], ["#lyricsFxSeg", "lyricsFx"], ["#lyricsSizeSeg", "lyricsSize"], ["#lyricsEnergySeg", "lyricsEnergy"], ["#lyricsColorSeg", "lyricsColor"], ["#playerColorSeg", "playerColor"], ["#playerBgSeg", "playerBg"], ["#playerStyleSeg", "playerStyle"], ["#nameMaskSeg", "nameMask"], ["#glitchSeg", "glitch"], ["#joinAnimSeg", "joinAnim"], ["#glitchStyleSeg", "glitchStyle"], ["#perfSeg", "perf"], ["#avAnimSeg", "avAnim"], ["#camViewSeg", "camView"], ["#uiDaSeg", "uiDa"], ["#avOutlineColorSeg", "avOutlineColor"]];
+const SEGS = [["#namePosSeg", "namePos"], ["#layoutSeg", "layout"], ["#shapeSeg", "shape"], ["#ringSeg", "ring"], ["#ringFromSeg", "ringFrom"], ["#blurTypeSeg", "blurType"], ["#bgSeg", "bg"], ["#musicSrcSeg", "musicSource"], ["#lyricsFxSeg", "lyricsFx"], ["#lyricsSizeSeg", "lyricsSize"], ["#lyricsEnergySeg", "lyricsEnergy"], ["#lyricsColorSeg", "lyricsColor"], ["#playerColorSeg", "playerColor"], ["#playerBgSeg", "playerBg"], ["#playerStyleSeg", "playerStyle"], ["#nameMaskSeg", "nameMask"], ["#glitchSeg", "glitch"], ["#joinAnimSeg", "joinAnim"], ["#glitchStyleSeg", "glitchStyle"], ["#perfSeg", "perf"], ["#avAnimSeg", "avAnim"], ["#camViewSeg", "camView"], ["#streamPosSeg", "streamPos"], ["#uiDaSeg", "uiDa"], ["#avOutlineColorSeg", "avOutlineColor"]];
 SEGS.forEach(([id, key]) =>
   $(id).querySelectorAll("button").forEach((b) => (b.onclick = () => {
     if (key === "bg" && b.dataset.v === "we") return openWe();
@@ -1629,7 +1706,7 @@ $("#playerSize").oninput = (e) => { S.playerW = +e.target.value; apply(); reques
 $("#bgZoomReset").onclick = () => { S.bgZoom = 1; apply(); };
 $("#bgBlur").oninput = (e) => { S.bgBlur = +e.target.value; apply(); };
 $("#glitchAmt").oninput = (e) => { S.glitchAmt = +e.target.value; apply(); };
-const SWITCHES = ["nameFit", "camera", "names", "showMe", "hideMuted", "autoHide", "avShadow", "clipAudio", "replayAuto", "vertical", "glitchVoice", "avOutline", "nameHover", "vertNameTop", "reports", "adminView", "fxTv", "richPresence", "sfx", "lyricsOn", "lyricsPush"];
+const SWITCHES = ["nameFit", "camera", "names", "showMe", "hideMuted", "autoHide", "avShadow", "clipAudio", "replayAuto", "vertical", "glitchVoice", "avOutline", "nameHover", "vertNameTop", "reports", "adminView", "fxTv", "homeTv", "hideBots", "camRound", "richPresence", "sfx", "lyricsOn", "lyricsPush"];
 // Polices proposées (Google Fonts), chargées à la demande
 // Polices des pseudos : livrées avec Hush (assets/fonts), rien à télécharger
 const FONTS = ["Chomsky", "Alhambra", "Super Whales", "Super Mario 256", "Jersey 75", "Tropi Land", "Fat Kat", "Minecraft", "Kiwi Soda", "TypoSlab Irregular", "JoJo"];
@@ -1648,6 +1725,7 @@ function loadFont(f) {
   l.onload = () => requestAnimationFrame(layout);
 }
 SWITCHES.forEach((k) => ($("#" + k).onclick = () => { S[k] = !S[k]; apply(); }));
+$("#hideBots").addEventListener("click", () => syncTiles()); // les bots partent (ou reviennent) tout de suite
 // En arrière-plan : réglages gardés par le programme principal (pas dans S : ils servent avant même l'interface)
 if (!MINI && window.studio.bg) {
   const BG = { bgKeep: "keepRunning", bgAuto: "autostart", bgSpeed: "fullSpeed" };
@@ -1816,6 +1894,8 @@ function apply() {
   $("#avOutlineAutoRow").hidden = !S.avOutline;
   $("#avOutlineCustomRow").hidden = S.avOutlineColor !== "custom";
   b.classList.toggle("fx-tv", !!S.fxTv);
+  b.classList.toggle("cam-round", !!S.camRound); // caméras rondes en Cinéma 3D (sinon rectangle comme la vue stream)
+  b.classList.toggle("no-home-tv", !S.homeTv); // effet vieille télé de l'accueil, coupé dans l'onglet Effets
   b.classList.toggle("cam-tile", S.camView === "tile");
   applyCursor();
   $("#music").classList.toggle("bg-mosaic", S.playerBg === "mosaic");
@@ -1838,7 +1918,7 @@ function apply() {
   if (!SHAPES[S.shape]) S.shape = "round";
   if (!FONTS.includes(S.font)) S.font = FONTS[0]; // ancienne police (ou préréglage partagé) : plus proposée
   loadFont(S.font);
-  document.body.style.setProperty("--f-user", `"${S.font}"`);
+  document.body.style.setProperty("--f-user", `"Hush Emoji","${S.font}"`); // émojis du système avant la police choisie
   fontSel.value = S.font;
   b.classList.toggle("hide-me", !S.showMe);
   $("#music").style.width = (S.playerW || playerDefault()) + "px";
@@ -2615,6 +2695,23 @@ addEventListener("pointerup", () => {
   view.until = performance.now() + FREE_MS;
   mainEl.classList.remove("grabbing");
 });
+// Ctrl + molette : la caméra se pose sur le participant suivant / précédent (même ordre que la bande).
+// Un cran = une personne ; les pavés tactiles envoient plein de petits pas : on les additionne.
+const swipe = { acc: 0, at: 0 };
+function swipeCam(delta) {
+  swipe.acc += delta;
+  const now = performance.now();
+  if (Math.abs(swipe.acc) < 40 || now - swipe.at < 140) return;
+  const dir = Math.sign(swipe.acc);
+  swipe.acc = 0; swipe.at = now;
+  const list = [...tiles.values()].filter((x) => !(S.hideMuted && x.el.classList.contains("muted") && !x.el.classList.contains("me")));
+  if (!list.length) return;
+  let i = list.findIndex((x) => x.data.id === (view.lock || focusId));
+  i = i < 0 ? (dir > 0 ? 0 : list.length - 1) : (i + dir + list.length) % list.length;
+  view.lock = list[i].data.id;
+  view.x = null; view.until = 0; // la main lâche : la caméra glisse vers lui
+  showToast(`Caméra sur ${list[i].data.name} · Ctrl+molette pour changer, Ctrl+clic pour libérer`);
+}
 // Molette : zoom avant / arrière, gardé tel quel (et enregistré) jusqu'à ce que tu le changes. Ctrl+0 : retour à 100 %
 function setZoom(z, quiet) {
   S.zoom = Math.round(Math.max(0.3, Math.min(1.8, z)) * 100) / 100;
@@ -2636,6 +2733,9 @@ function wheelScrolls(e) {
 mainEl.addEventListener("wheel", (e) => {
   if (wheelScrolls(e) || L === "lyrics") return;
   e.preventDefault();
+  // Ctrl + molette : la caméra passe d'un participant à l'autre, comme un sélecteur
+  // (gauche/droite si les avatars sont en ligne, haut/bas s'ils sont en colonne). La molette seule zoome toujours.
+  if ((e.ctrlKey || e.metaKey) && camLayout()) return swipeCam(e.deltaY || e.deltaX);
   setZoom(S.zoom * (1 - e.deltaY * 0.0012));
 }, { passive: false });
 addEventListener("keydown", (e) => { if ((e.ctrlKey || e.metaKey) && (e.key === "0" || e.code === "Numpad0")) { e.preventDefault(); setZoom(1); } });

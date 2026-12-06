@@ -6,13 +6,16 @@ const crypto = require("crypto");
 
 const ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // sans 0/O ni 1/I : un code se dicte
 const MAX_PENDING = 50;
+// Statut choisi : « auto » (en ligne en vocal, inactif sinon ou si absent, hors ligne quand Hush est fermé),
+// ou forcé : en ligne, inactif, ne pas déranger, hors ligne (invisible : les amis te voient hors ligne)
+const STATUSES = ["auto", "online", "idle", "dnd", "offline"];
 const clean = (s, n) => String(s == null ? "" : s).slice(0, n);
 
 class Friends {
   // voiceOf(id) : le vocal vu par le bot (null si inconnu) ; isOnline(id) : Hush ouvert ? ; notify(id) : prévient cette personne
-  constructor(file, { voiceOf = () => null, isOnline = () => false, notify = () => {} } = {}) {
+  constructor(file, { voiceOf = () => null, isOnline = () => false, isAfk = () => false, notify = () => {} } = {}) {
     this.file = file;
-    this.voiceOf = voiceOf; this.isOnline = isOnline; this.notify = notify;
+    this.voiceOf = voiceOf; this.isOnline = isOnline; this.isAfk = isAfk; this.notify = notify;
     this.presence = new Map();
     this.timer = null;
     try { this.db = JSON.parse(fs.readFileSync(file, "utf8")); } catch { this.db = {}; }
@@ -41,17 +44,30 @@ class Friends {
     return u;
   }
 
+  // Le statut que voient les autres
+  statusOf(id) {
+    const u = this.db[id] || {};
+    if (!this.isOnline(id)) return "offline";
+    const mode = STATUSES.includes(u.status) ? u.status : "auto";
+    if (mode !== "auto") return mode;
+    const inVoice = !!(this.presence.get(id) || this.voiceOf(id));
+    return inVoice && !this.isAfk(id) ? "online" : "idle";
+  }
+
   view(id, withVoice = true) {
     const u = this.db[id] || {};
+    const status = withVoice ? this.statusOf(id) : "offline";
     let voice = null;
-    if (withVoice && !u.hideVoice) voice = this.presence.get(id) || this.voiceOf(id) || null;
-    return { id, name: u.name || "?", avatar: u.avatar || null, online: withVoice ? this.isOnline(id) : false, voice };
+    // Invisible : ni « en ligne », ni le vocal. Hush fermé : hors ligne, mais le vocal vu par le bot reste visible
+    if (withVoice && !u.hideVoice && u.status !== "offline") voice = this.presence.get(id) || this.voiceOf(id) || null;
+    return { id, name: u.name || "?", avatar: u.avatar || null, online: status !== "offline", status, voice };
   }
 
   list(id) {
     const u = this.db[id];
     return {
       code: u.code, hideVoice: !!u.hideVoice, hideRank: !!u.hideRank,
+      status: STATUSES.includes(u.status) ? u.status : "auto", myStatus: this.statusOf(id),
       friends: u.friends.map((x) => this.view(x)),
       incoming: u.incoming.map((x) => this.view(x, false)),
       outgoing: u.outgoing.map((x) => this.view(x, false)),
@@ -122,6 +138,10 @@ class Friends {
     } else if (op === "hide") {
       me.hideVoice = !!arg;
       this.notifyFriends(id);
+    } else if (op === "status") {
+      if (!STATUSES.includes(arg)) throw new Error("Statut inconnu.");
+      me.status = arg;
+      this.notifyFriends(id);
     } else if (op === "rank") {
       me.hideRank = !arg;
     } else throw new Error("Action inconnue.");
@@ -130,4 +150,4 @@ class Friends {
   }
 }
 
-module.exports = { Friends };
+module.exports = { Friends, STATUSES };

@@ -82,10 +82,39 @@ function adminUsers() {
 }
 const FRIENDS_FILE = path.join(process.env.DATA_DIR || path.join(__dirname, ".."), "friends.json");
 const USAGE_FILE = path.join(process.env.DATA_DIR || path.join(__dirname, ".."), "usage.json");
-let usage = {};
-try { usage = JSON.parse(fs.readFileSync(USAGE_FILE, "utf8")); } catch {}
+// Le classement ne se remet JAMAIS à zéro tout seul : seul un administrateur peut le faire (op « resetUsage »).
+// - fichier illisible → on reprend la dernière sauvegarde valide, et on garde le fichier abîmé de côté
+// - une sauvegarde par jour dans usage-backups/ (30 jours gardés)
+// - on refuse d'écrire un classement qui a perdu plus de la moitié des personnes d'un coup
+const USAGE_BACKUPS = path.join(path.dirname(USAGE_FILE), "usage-backups");
+const readUsage = (file) => { try { const u = JSON.parse(fs.readFileSync(file, "utf8")); return u && typeof u === "object" && !Array.isArray(u) ? u : null; } catch { return null; } };
+let usage = readUsage(USAGE_FILE);
+if (!usage) {
+  if (fs.existsSync(USAGE_FILE)) try { fs.copyFileSync(USAGE_FILE, USAGE_FILE + ".abime-" + Date.now()); } catch {}
+  const backups = (() => { try { return fs.readdirSync(USAGE_BACKUPS).filter((n) => /^usage-\d{4}-\d{2}-\d{2}\.json$/.test(n)).sort().reverse(); } catch { return []; } })();
+  for (const n of backups) { usage = readUsage(path.join(USAGE_BACKUPS, n)); if (usage) { console.log("Classement repris de la sauvegarde", n); break; } }
+  usage = usage || {};
+}
+let usageFloor = Object.keys(usage).length; // nombre de personnes qu'on refuse de perdre d'un coup
 let usageTimer = null;
-const saveUsage = () => { clearTimeout(usageTimer); usageTimer = setTimeout(() => fs.writeFile(USAGE_FILE + ".tmp", JSON.stringify(usage), (e) => { if (!e) fs.rename(USAGE_FILE + ".tmp", USAGE_FILE, () => {}); }), 2000); };
+function backupUsage() {
+  if (!Object.keys(usage).length) return;
+  try {
+    fs.mkdirSync(USAGE_BACKUPS, { recursive: true });
+    const day = new Date().toISOString().slice(0, 10);
+    fs.writeFileSync(path.join(USAGE_BACKUPS, `usage-${day}.json`), JSON.stringify(usage));
+    for (const n of fs.readdirSync(USAGE_BACKUPS).filter((n) => /^usage-\d{4}-\d{2}-\d{2}\.json$/.test(n)).sort().reverse().slice(30)) fs.unlinkSync(path.join(USAGE_BACKUPS, n));
+  } catch (e) { console.error("Sauvegarde du classement :", e.message); }
+}
+backupUsage();
+setInterval(backupUsage, 6 * 3600_000).unref();
+const saveUsage = (force) => {
+  const n = Object.keys(usage).length;
+  if (!force && n < usageFloor / 2) { console.error(`Classement : écriture refusée (${n} personnes au lieu de ${usageFloor}).`); return; }
+  usageFloor = Math.max(n, force ? 0 : usageFloor - 5);
+  clearTimeout(usageTimer);
+  usageTimer = setTimeout(() => fs.writeFile(USAGE_FILE + ".tmp", JSON.stringify(usage), (e) => { if (!e) fs.rename(USAGE_FILE + ".tmp", USAGE_FILE, () => {}); }), 2000);
+};
 function addMinute(id, name, avatar) {
   if (!/^\d{5,25}$/.test(String(id))) return;
   const u = usage[id] || (usage[id] = { minutes: 0 });
@@ -309,6 +338,7 @@ setInterval(() => { for (const [k, p] of pending) if (Date.now() - p.at > 600_00
 
 // ——— Liaison en direct avec les applis ———
 const bot = new StudioBot(DISCORD_TOKEN);
+bot.isHushUser = (id) => [...clients].some((x) => x.user && x.user.id === id); // pour suivre quelqu'un de déplacé
 // 256 Ko par message au plus (un message énorme ne peut pas faire tomber le serveur)
 const wss = new WebSocketServer({ server, path: "/ws", maxPayload: 256 * 1024 });
 const clients = new Set();
@@ -385,6 +415,7 @@ wss.on("connection", (ws, req) => {
       else if (msg.type === "dismiss") bot.dismiss(c.user.id);
       else if (msg.type === "beat") addMinute(c.user.id, c.user.name, c.user.avatar);
       else if (msg.type === "presence") friends.setPresence(c.user.id, msg.voice);
+      else if (msg.type === "afk") { if (c.afk !== !!msg.afk) { c.afk = !!msg.afk; friends.notifyFriends(c.user.id); } }
       else if (msg.type === "report") reports.add(msg.report, c.user);
       else if (msg.type === "video") {
         // Cette appli sait afficher la vidéo des autres ; cam / screen : ce qu'elle montre en ce moment
@@ -406,6 +437,14 @@ wss.on("connection", (ws, req) => {
         try {
           if (!isAdmin(c.user.id)) throw new Error("Réservé à l'administrateur.");
           if (msg.op === "clear") reports.clear();
+          if (msg.op === "resetUsage") {
+            // Remise à zéro du classement : uniquement sur décision d'un administrateur, avec une sauvegarde juste avant
+            backupUsage();
+            try { fs.writeFileSync(path.join(USAGE_BACKUPS, `usage-avant-remise-a-zero-${Date.now()}.json`), JSON.stringify(usage)); } catch {}
+            usage = {};
+            saveUsage(true);
+            console.log("Classement remis à zéro par", c.user.id);
+          }
           if (msg.op === "setRole") {
             const a = msg.arg || {};
             if (!/^\d{5,25}$/.test(String(a.id)) || !ROLES.includes(a.role)) throw new Error("Rôle ou compte invalide.");
@@ -467,7 +506,7 @@ wss.on("connection", (ws, req) => {
       else if (msg.type === "home") {
         // Qui a Hush : toutes les sessions connues ; en ligne : appli ouverte en ce moment
         const hushIds = new Set(Object.values(sessions).map((x) => x.id));
-        const onlineIds = new Set([...clients].map((x) => x.user && x.user.id));
+        const onlineIds = new Set([...clients].map((x) => x.user && x.user.id).filter((id) => id && friends.statusOf(id) !== "offline")); // invisible : vu hors ligne
         try { ws.send(JSON.stringify({ type: "mod-result", rid: msg.rid, ok: true, data: await bot.home(c.user.id, hushIds, onlineIds) })); }
         catch (e) { ws.send(JSON.stringify({ type: "mod-result", rid: msg.rid, ok: false, error: e.message })); }
       } else if (msg.type === "mod") {
@@ -491,6 +530,8 @@ wss.on("connection", (ws, req) => {
 const friends = new Friends(FRIENDS_FILE, {
   voiceOf: (id) => { const l = bot.findUser(id); return l ? { channelId: l.channel.id, guildId: l.guild.id, name: l.channel.name, guild: l.guild.name } : null; },
   isOnline: (id) => [...clients].some((x) => x.user && x.user.id === id),
+  // Absent (aucune activité depuis 10 min sur tous ses PC) : « inactif » en statut automatique
+  isAfk: (id) => { const mine = [...clients].filter((x) => x.user && x.user.id === id); return mine.length > 0 && mine.every((x) => x.afk); },
   notify: (id) => { for (const x of clients) if (x.user && x.user.id === id && x.ws.readyState === 1) x.ws.send(JSON.stringify({ type: "friends-changed" })); },
 });
 
