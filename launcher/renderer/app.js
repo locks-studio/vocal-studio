@@ -239,7 +239,9 @@ $("#uninstallBtn").onclick = async () => {
     return;
   }
   delete b.dataset.confirm;
-  data.installed = await L.uninstall(a.id);
+  // Échec (logiciel encore ouvert…) : on le dit au lieu de ne rien afficher
+  try { data.installed = await L.uninstall(a.id); }
+  catch (e) { toast(String(e.message || e).replace(/^Error invoking remote method '[^']+': (Error: )?/, "")); return; }
   toast(`${a.name} est désinstallé. Tes réglages sont gardés.`);
   renderRail();
   render();
