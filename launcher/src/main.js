@@ -30,6 +30,8 @@ const { Account } = require("./account");
 const { SelfUpdate } = require("./selfupdate");
 const shortcuts = require("./shortcuts");
 const privateKey = require("./private-key");
+// Antivirus qui analyse le HTTPS (Norton, Avast…) : faire confiance aux certificats racine de Windows, avant tout appel réseau
+require("./system-ca").useSystemCertificates(path.join(app.getPath("userData"), "system-ca.txt"));
 // Raccourci « Hush » (et des prochains logiciels) : 1999 --lancer=hush ouvre le logiciel sans montrer le launcher,
 // vérifie les mises à jour en arrière-plan, puis se ferme
 const lancerArg = (argv) => { const a = argv.find((x) => x.startsWith("--lancer=")); return a ? a.slice(9).replace(/[^\w-]/g, "") : null; };
