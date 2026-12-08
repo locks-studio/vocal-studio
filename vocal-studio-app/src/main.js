@@ -171,14 +171,41 @@ function setMusicSource(src) {
 
 // ——— Fenêtre ———
 // « session » est la source active : le bot (par défaut) ou la connexion directe RPC
-let win, mini = null, session, localSession, botLink, streamKit;
+let win, mini = null, session, localSession, botLink, streamKit, skKey = "";
 function useMode(mode) {
   if (session) session.stop();
+  if (streamKit) streamKit.stop();
   data.mode = mode === "local" || mode === "streamkit" ? mode : "bot";
   session = data.mode === "local" ? localSession : data.mode === "streamkit" ? streamKit : botLink;
   // En connexion directe, on garde quand même le lien avec le bot si ton compte y est lié :
   // il sert au menu clic droit (pseudo, rôles, déplacer, muet serveur…) et à la page d'accueil
   if (session !== botLink && botStore.getServer() && botStore.getToken()) botLink.start();
+  // Avec le bot : ton micro et ton casque passent quand même par ton Discord, via StreamKit
+  // (s'il a déjà été autorisé une fois en « Sans bot » : pas de demande surprise dans Discord)
+  if (session === botLink && data.skToken) streamKit.start();
+}
+// État du bot, avec ton micro et ton casque de StreamKit quand il est branché à côté
+const skMic = () => session === botLink && streamKit && streamKit.status === "ready";
+const botState = (s) => skMic() ? { ...s, mic: true, settings: streamKit.settings } : s;
+// Sans bot / connexion directe : Discord ne donne que la photo de base ; les photos de serveur viennent du cache
+// de ton propre Discord (voir discord-cache.js). Relu au plus une fois par minute, quand quelqu'un manque.
+const discordCache = require("./discord-cache");
+let avFound = new Map(), avScanAt = 0, avScanning = false;
+function withGuildAv(s) {
+  const g = s.channel && s.channel.guildId;
+  if (!g || !s.members || !s.members.length) return s;
+  const missing = s.members.some((m) => !discordCache.avatarFor(avFound, g, m.id));
+  if (missing && !avScanning && Date.now() - avScanAt > 60_000) {
+    avScanning = true; avScanAt = Date.now();
+    discordCache.scan().then((f) => {
+      avFound = f;
+      if (session === localSession || session === streamKit) send("voice:state", withGuildAv(session.snapshot()));
+    }).catch(() => {}).finally(() => { avScanning = false; });
+  }
+  return { ...s, members: s.members.map((m) => {
+    const e = discordCache.avatarFor(avFound, g, m.id);
+    return e && e.avatar !== m.avatar ? { ...m, avatar: e.avatar, avatarAnim: e.avatarAnim, avatarUser: m.avatar, avatarUserAnim: m.avatarAnim } : m;
+  }) };
 }
 // Les nouvelles (salon, musique) vont à la fenêtre principale et à la mini-fenêtre si elle est ouverte
 function send(channel, payload) {
@@ -595,7 +622,7 @@ app.whenReady().then(() => {
   localSession = new VoiceSession(store, (state) => {
     if (lastLocal === "authorizing" && state.status === "ready") bringToFront();
     lastLocal = state.status;
-    if (session === localSession) send("voice:state", state);
+    if (session === localSession) send("voice:state", withGuildAv(state));
   });
   // « Sans bot » : la connexion directe sous l'identité de StreamKit (l'overlay OBS de Discord, déjà approuvé
   // pour le RPC), comme l'overlay Linux Discover. Pas de liste de testeurs ni de serveur Hush.
@@ -605,12 +632,17 @@ app.whenReady().then(() => {
     getConfig: () => ({ clientId: "207646673902501888", scopes: ["rpc", "messages.read"], tokenUrl: "https://streamkit.discord.com/overlay/token", botServer: "", redirectUri: "" }),
     getToken: () => unseal(data.skToken),
     setToken: (t) => { data.skToken = seal(t); persist(); },
-  }, (state) => { if (session === streamKit) send("voice:state", state); });
+  }, (state) => {
+    if (session === streamKit) return send("voice:state", withGuildAv(state));
+    // À côté du bot : on renvoie l'état du bot seulement quand ton micro, ton casque ou la liaison change
+    const k = `${state.status}|${state.settings && state.settings.mute}|${state.settings && state.settings.deaf}`;
+    if (session === botLink && k !== skKey) { skKey = k; send("voice:state", botState(botLink.snapshot())); }
+  });
   launcherSession();
   botLink = new BotLink(botStore, (url) => safeOpen(url), (state) => {
     // Compte lié au bot (page Discord dans le navigateur) : retour sur Hush dès que c'est fait
     if (state.status === "ready" && botLink.loggedInAt && Date.now() - botLink.loggedInAt < 120_000) { botLink.loggedInAt = 0; bringToFront(); }
-    if (session === botLink) send("voice:state", state);
+    if (session === botLink) send("voice:state", botState(state));
   });
   botLink.meta = { version: app.getVersion(), os: process.platform };
   // Compte lié (page « C'est bon ! » dans le navigateur) : Hush revient devant tout de suite, en vocal ou pas
@@ -732,9 +764,9 @@ ipcMain.handle("voice:join", async (_e, c, g) => {
 
 ipcMain.handle("voice:start", () => { session.stop(); session.start(); });
 ipcMain.handle("voice:stop", () => session.stop());
-ipcMain.handle("voice:state", () => session.snapshot());
-ipcMain.handle("voice:mute", (_e, v) => session.setMute(!!v));
-ipcMain.handle("voice:deaf", (_e, v) => session.setDeaf(!!v));
+ipcMain.handle("voice:state", () => session === botLink ? botState(session.snapshot()) : withGuildAv(session.snapshot()));
+ipcMain.handle("voice:mute", (_e, v) => (skMic() ? streamKit : session).setMute(!!v));
+ipcMain.handle("voice:deaf", (_e, v) => (skMic() ? streamKit : session).setDeaf(!!v));
 ipcMain.handle("voice:leave", () => session.leave());
 // Menu clic droit sur un membre
 ipcMain.handle("voice:user", async (_e, a) => {
