@@ -116,16 +116,16 @@ if (!MINI) {
 async function toggleShare() {
   if (Cap.screen) return stopShare();
   const res = await window.studio.capture.sources();
-  // Linux Wayland : on passe directement au sélecteur du système
-  if (res.portal) return startShare({ id: "portal", name: "Partage d'écran" });
   Share.list = res.list;
-  Share.sel = null;
+  // Linux Wayland : les réglages (qualité, son) ici, puis le sélecteur du système choisit l'écran ou la fenêtre
+  Share.portal = !!res.portal;
+  Share.sel = res.portal ? { id: "portal", name: "Partage d'écran" } : null;
   Share.tab = res.list.some((s) => !s.screen) ? "apps" : "screens";
   drawShare();
   $("#sharePick").hidden = false;
 }
 // Sélecteur façon Discord : onglets Applications / Écrans, grandes vignettes, qualité, puis « Lancer le stream »
-const Share = { list: [], sel: null, tab: "apps" };
+const Share = { list: [], sel: null, tab: "apps", portal: false };
 // Qualité selon l'abonnement : gratuit 720p 30 i/s, Premium 1080p 60 i/s, Limitless (et les testeurs, tant qu'ils ont
 // ce rôle) 1440p 60 i/s. Le rôle vient du serveur du bot ; les administrateurs ont tout.
 const SHARE_TIERS = {
@@ -150,8 +150,10 @@ function drawShare() {
   $("#shareTabs").querySelectorAll("button").forEach((b) => b.setAttribute("aria-selected", b.dataset.st === Share.tab));
   const grid = $("#shareGrid");
   grid.textContent = "";
+  $("#shareTabs").hidden = Share.portal;
   const list = Share.list.filter((s) => (Share.tab === "screens") === s.screen);
-  if (!list.length) { const p = document.createElement("p"); p.className = "hint"; p.textContent = Share.tab === "screens" ? "Aucun écran trouvé." : "Aucune fenêtre ouverte à partager."; grid.appendChild(p); }
+  if (Share.portal) { const p = document.createElement("p"); p.className = "hint"; p.style.gridColumn = "1 / -1"; p.textContent = "Choisis ta qualité, puis « Lancer le stream » : ton système te demandera quel écran ou quelle fenêtre partager."; grid.appendChild(p); }
+  else if (!list.length) { const p = document.createElement("p"); p.className = "hint"; p.textContent = Share.tab === "screens" ? "Aucun écran trouvé." : "Aucune fenêtre ouverte à partager."; grid.appendChild(p); }
   list.forEach((s, i) => {
     const b = document.createElement("button");
     b.className = "share-src" + (Share.sel === s ? " on" : "");

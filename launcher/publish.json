@@ -35,15 +35,9 @@
       "icon": "../vocal-studio-app/build/icon.png",
       "banner": null,
       "notes": [
-        "Statut en ligne, inactif, ne pas déranger ou hors ligne : automatique ou au choix (accueil et Paramètres › Connexion)",
-        "Invitation en vocal : notification Windows et notif dans Hush avec un petit son",
-        "Partage d'écran : le son passe, volume réglable sur le stream et au clic droit ; plus de stream qui clignote ou devient noir",
-        "Qualité du partage : 720p 30 fps (gratuit), 1080p 60 fps (Premium), 1440p (Limitless)",
-        "Streams en haut ou en bas, à réduire ou masquer ; tu vois qui regarde ton stream",
-        "Caméras et streams en plein écran (double-clic), Ctrl + molette pour passer d'une personne à l'autre",
-        "Amis séparés des suggestions, code ami plus lisible, option pour masquer les bots",
-        "Nouvel onglet Effets, emojis identiques partout, overlay toujours devant en plein écran",
-        "Corrigé : après un déplacement dans un autre vocal, Hush affiche bien le nouveau salon"
+        "Pp de serveur aussi en « Sans bot » et en connexion directe (lues dans le cache de ton Discord)",
+        "Avec le bot : les boutons micro et casque marchent (par StreamKit, s'il a été autorisé une fois en « Sans bot »)",
+        "Linux Wayland : le menu du partage d'écran (qualité, son du PC) est revenu"
       ],
       "artifacts": {
         "win32-x64": {

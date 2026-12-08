@@ -404,7 +404,7 @@ function renderChrome() {
   ["#mic", "#deaf", "#leave"].forEach((id) => ($(id).disabled = !inCall));
   // Mode bot : il ne peut pas toucher à ton micro ; « Quitter » fait partir le bot
   const controls = state.controls !== false;
-  $("#mic").hidden = $("#deaf").hidden = !controls;
+  $("#mic").hidden = $("#deaf").hidden = !controls && !state.mic;
   $("#leave").title = controls ? "Quitter le salon" : "Faire partir le bot du salon";
   $("#leave").setAttribute("aria-label", $("#leave").title);
   const { mute, deaf } = state.settings;
