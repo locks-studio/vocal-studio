@@ -2,26 +2,33 @@
 const path = require("path");
 const assert = require("assert");
 const BOT = path.join(__dirname, "..", "src", "bot.js");
-const voicePath = require.resolve("@discordjs/voice", { paths: [path.dirname(BOT)] });
 const { EventEmitter } = require("events");
-// Faux @discordjs/voice : des connexions rangées par (groupe, serveur)
+const Module = require("module");
+// Fausses librairies Discord : le test tourne sans les dépendances du bot (comme sur GitHub)
 const conns = new Map();
 const Status = { Ready: "ready", Destroyed: "destroyed", Disconnected: "disconnected", Signalling: "signalling", Connecting: "connecting" };
-const real = require(voicePath);
-require.cache[voicePath].exports = {
-  ...real,
-  VoiceConnectionStatus: Status,
-  entersState: async () => {},
-  joinVoiceChannel: (cfg) => {
-    const c = new EventEmitter();
-    c.joinConfig = cfg; c.state = { status: "ready" };
-    c.receiver = { speaking: new EventEmitter(), subscribe: () => new EventEmitter() };
-    c.destroy = () => { c.state = { status: "destroyed" }; conns.delete(cfg.group + ":" + cfg.guildId); c.emit("stateChange", {}, c.state); };
-    conns.set(cfg.group + ":" + cfg.guildId, c);
-    return c;
+const fakes = {
+  "discord.js": {
+    Client: class extends EventEmitter { isReady() { return false; } login() { return Promise.resolve(); } destroy() {} },
+    GatewayIntentBits: {}, Events: {}, MessageFlags: {}, PermissionFlagsBits: { ViewChannel: 1n, Connect: 2n },
   },
-  getVoiceConnection: (g, group = "default") => conns.get(group + ":" + g),
+  "prism-media": { opus: { Decoder: class extends EventEmitter {} } },
+  "@discordjs/voice": {
+    VoiceConnectionStatus: Status, EndBehaviorType: { AfterSilence: 1 },
+    entersState: async () => {},
+    joinVoiceChannel: (cfg) => {
+      const c = new EventEmitter();
+      c.joinConfig = cfg; c.state = { status: "ready" };
+      c.receiver = { speaking: new EventEmitter(), subscribe: () => new EventEmitter() };
+      c.destroy = () => { c.state = { status: "destroyed" }; conns.delete(cfg.group + ":" + cfg.guildId); c.emit("stateChange", {}, c.state); };
+      conns.set(cfg.group + ":" + cfg.guildId, c);
+      return c;
+    },
+    getVoiceConnection: (g, group = "default") => conns.get(group + ":" + g),
+  },
 };
+const load = Module._load;
+Module._load = function (req, ...rest) { return fakes[req] || load.call(this, req, ...rest); };
 const { StudioBot } = require(BOT);
 
 const perms = { has: () => true };
