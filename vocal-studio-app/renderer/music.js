@@ -457,35 +457,84 @@ function lyricsFrame(track, posMs) {
 /* ——— Paroles façon mod Minecraft « Show the Lyrics » : des lignes en 3D entre les avatars ——— */
 const mcly = { idx: -9, key: null, n: 0 };
 const overlap = (a, b) => Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left)) * Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));
-// Place la ligne au hasard sur l'écran, là où elle ne touche ni les avatars, ni le lecteur, ni la barre du bas.
-// S'il n'y a aucune place libre, on prend celle qui en recouvre le moins (et les avatars restent au-dessus).
+// Ce que les paroles évitent : avatars avec leur pseudo (il dépasse souvent de la tuile) et leur caméra,
+// stream affiché, lecteur, barre du bas et barre du haut.
+function lyricObstacles(tileEls) {
+  const els = [];
+  for (const el of tileEls) els.push(el, ...el.querySelectorAll(".name, .av-wrap"));
+  els.push(...document.querySelectorAll("#feature:not([hidden]) .feature-box, #featureGrid:not([hidden]) > *, #music:not([hidden]), .dock, .titlebar"));
+  return els.map((e) => e.getBoundingClientRect()).filter((r) => r.width);
+}
+// Hauteur libre au-dessus de la barre du bas, mesurée depuis le bas de « host »
+function aboveDock(host) {
+  const d = [...document.querySelectorAll(".dock")].map((e) => e.getBoundingClientRect()).find((r) => r.width);
+  return d ? Math.max(16, host.bottom - d.top + 12) : 24;
+}
+// Place la ligne au hasard sur l'écran, là où elle ne touche ni les avatars (pseudo compris), ni le stream, ni les barres.
+// Petit bout de texte sans place libre : posé sur un avatar, sans rien pousser.
+// Ligne longue sans place libre (stream, caméras en grand) : en bas au milieu, par-dessus tout, pour rester lisible.
 // keep : garde la place actuelle si elle est toujours libre. Rend la surface recouverte.
 function placeLyric(line, keep) {
   const host = line.parentElement.getBoundingClientRect();
   const w = line.offsetWidth, h = line.offsetHeight;
-  // En mode bousculade, seuls ceux qui parlent sont à éviter : les autres se feront pousser
-  const tileEls = [...tiles.values()].filter((t) => !S.lyricsPush || heard(t.data)).map((t) => t.el);
-  const avoid = [...tileEls, ...document.querySelectorAll("#music:not([hidden]), .dock")].map((e) => e.getBoundingClientRect()).filter((r) => r.width);
+  const short = line.textContent.trim().split(/\s+/).length <= 2;
+  // En mode bousculade, seuls ceux qui parlent sont à éviter : les autres se feront pousser (sauf pour un petit bout de texte)
+  const all = [...tiles.values()].filter((t) => t.el.isConnected);
+  const tileEls = all.filter((t) => short || !S.lyricsPush || heard(t.data)).map((t) => t.el);
+  const avoid = lyricObstacles(tileEls);
   const cost = (x, y) => { const r = { left: host.left + x, top: host.top + y, right: host.left + x + w, bottom: host.top + y + h }; return avoid.reduce((s, a) => s + overlap(r, a), 0); };
-  if (keep && line.dataset.x) { const c = cost(+line.dataset.x, +line.dataset.y); if (!c) return 0; }
+  const set = (x, y, top) => {
+    line.dataset.x = x; line.dataset.y = y;
+    line.style.left = x + "px"; line.style.top = y + "px";
+    line.classList.toggle("top", !!top);
+  };
+  if (keep && line.dataset.x && !line.classList.contains("top")) { const c = cost(+line.dataset.x, +line.dataset.y); if (!c) return 0; }
+  // Marges : la ligne dérive, flotte et pivote en 3D après sa pose, il lui faut de la place pour ne pas être coupée
+  const en = Number(S.lyricsEnergy) || 1;
+  const mx = 16 + 60 * en, my = 24 + 40 * en;
   let best = null, bestCost = Infinity;
-  for (let i = 0; i < 60 && bestCost > 0; i++) {
-    const x = 16 + Math.random() * Math.max(0, host.width - w - 32);
-    const y = 16 + Math.random() * Math.max(0, host.height - h - 32);
+  for (let i = 0; i < 80 && bestCost > 0; i++) {
+    const x = Math.max(0, w + 2 * mx > host.width ? (host.width - w) / 2 : mx + Math.random() * (host.width - w - 2 * mx));
+    const y = Math.max(0, h + 2 * my > host.height ? (host.height - h) / 2 : my + Math.random() * (host.height - h - 2 * my));
     const c = cost(x, y);
     if (c < bestCost) { best = { x, y }; bestCost = c; }
   }
-  line.dataset.x = best.x; line.dataset.y = best.y;
-  line.style.left = best.x + "px"; line.style.top = best.y + "px";
+  if (bestCost > 0 && short) {
+    const t = all.find((t) => heard(t.data)) || all[Math.floor(Math.random() * all.length)];
+    const r = t && (t.el.querySelector(".av-wrap") || t.el).getBoundingClientRect();
+    if (r && r.width) { set(r.left - host.left + (r.width - w) / 2, r.top - host.top + (r.height - h) / 2, true); return 0; }
+  }
+  if (bestCost > w * h * 0.15 && !S.lyricsPush) { set((host.width - w) / 2, host.height - h - aboveDock(host), true); return 0; }
+  set(best.x, best.y, false);
   return bestCost;
 }
 
-// Coupe une ligne trop longue en morceaux de 5 mots au plus, de tailles égales, pour qu'elle reste lisible
-const MC_MAX_WORDS = 5;
-function lyricChunks(text) {
+// Coupe une ligne trop longue en morceaux de « max » mots au plus (0 = ligne entière), de tailles égales
+function lyricChunks(text, max) {
   const w = text.split(/\s+/).filter(Boolean);
-  const n = Math.ceil(w.length / MC_MAX_WORDS) || 1, size = Math.ceil(w.length / n);
+  const n = max > 0 ? Math.ceil(w.length / max) || 1 : 1, size = Math.ceil(w.length / n);
   return Array.from({ length: n }, (_, i) => w.slice(i * size, (i + 1) * size).join(" "));
+}
+
+// Fond qui tremble : secousse à chaque coup fort du son joué ici, ou à chaque nouveau bout de paroles (Spotify : pas d'accès au son)
+const shake = { v: 0, last: 0, on: false };
+function shakeFrame(on) {
+  const els = document.querySelectorAll("#bg, #bgMedia, #bgTilt");
+  if (!on || !S.lyricsShake) {
+    if (shake.on) { shake.on = false; shake.v = 0; els.forEach((e) => { e.style.translate = ""; e.style.scale = ""; }); }
+    return;
+  }
+  shake.on = true;
+  const lvl = audioLevel();
+  if (lvl !== null) {
+    if (lvl - shake.last > 0.1 && lvl > 0.4) shake.v = Math.max(shake.v, Math.min(1, lvl * 1.3));
+    shake.last = lvl;
+  }
+  shake.v *= 0.85;
+  const a = shake.v * 12 * (Number(S.lyricsEnergy) || 1);
+  // Léger zoom permanent : le fond peut bouger sans laisser voir ses bords
+  const tr = a > 0.3 ? `${rnd(a).toFixed(1)}px ${rnd(a).toFixed(1)}px` : "";
+  els.forEach((e) => { e.style.translate = tr; e.style.scale = "1.04"; });
 }
 
 // Bousculade : la ligne pousse les avatars qui ne parlent pas, et celui qui parle pousse la ligne.
@@ -570,31 +619,51 @@ function mcLyricsFrame(track, posMs) {
   const box = document.querySelector("#mcLyrics");
   const on = !!(track && track.playing);
   if (box.hidden === on) box.hidden = !on;
-  if (S.lyricsPush || pushed.size) mcPushFrame(on && S.lyricsPush ? box.querySelector(".mcly-line:not(.out)") : null);
+  const simple = S.lyricsMode === "simple";
+  const cur = box.querySelector(".mcly-line:not(.out)");
+  // Par-dessus les avatars : sous-titres simples, ou ligne posée sur un avatar / en bas faute de place
+  box.classList.toggle("top", simple || !!(cur && cur.classList.contains("top")));
+  // Un petit bout posé sur un avatar ne bouscule personne
+  if (S.lyricsPush || pushed.size) mcPushFrame(on && S.lyricsPush && cur && !cur.classList.contains("top") ? cur : null);
+  shakeFrame(on);
   if (!on) { mcly.idx = -9; return; }
   box.style.setProperty("--lys", S.lyricsSize || 1);
   ensureLyrics(track);
   let idx = -1;
-  // Un peu d'avance : la ligne finit d'apparaître au moment où elle est chantée (position du lecteur un peu en retard + animation)
-  const lead = 250;
+  // Un peu d'avance : la ligne finit d'apparaître au moment où elle est chantée (position du lecteur un peu en retard + animation),
+  // plus le réglage « Synchro des paroles » pour les morceaux dont les paroles trouvées sont décalées
+  const lead = (simple ? 100 : 250) + (Number(S.lyricsSync) || 0);
   if (lyr.status === "ok") for (let i = 0; i < lyr.lines.length && lyr.lines[i].t <= posMs + lead; i++) idx = i;
-  const cur = box.querySelector(".mcly-line:not(.out)");
   // Les avatars bougent : de temps en temps, on vérifie que la ligne n'est pas passée dessous
-  if (cur && !S.lyricsPush && ++mcly.n % 20 === 0) placeLyric(cur, true);
+  if (++mcly.n % 20 === 0) {
+    if (cur && !S.lyricsPush) placeLyric(cur, true);
+    const sub = box.querySelector(".mcly-sub:not(.out)");
+    if (sub) sub.style.bottom = aboveDock(box.getBoundingClientRect()) + "px";
+  }
   // Ligne longue : ses morceaux défilent l'un après l'autre pendant la durée de la ligne
   let text = "", partMs = 2000;
   if (idx >= 0) {
-    const parts = lyricChunks(lyr.lines[idx].text);
+    const parts = lyricChunks(lyr.lines[idx].text, Number(S.lyricsWords ?? 5));
     const t0 = lyr.lines[idx].t, t1 = idx + 1 < lyr.lines.length ? lyr.lines[idx + 1].t : t0 + 4000;
     const c = Math.min(parts.length - 1, Math.max(0, Math.floor((posMs + lead - t0) / ((t1 - t0) / parts.length))));
     text = parts[c];
     partMs = (t1 - t0) / parts.length;
     idx = idx * 100 + c;
   }
-  if (idx === mcly.idx && lyr.key === mcly.key) return;
-  mcly.idx = idx; mcly.key = lyr.key;
-  box.querySelectorAll(".mcly-line").forEach((old) => { old.classList.add("out"); setTimeout(() => old.remove(), 250); });
+  const key = lyr.key + "|" + (simple ? "s" : "d");
+  if (idx === mcly.idx && key === mcly.key) return;
+  mcly.idx = idx; mcly.key = key;
+  box.querySelectorAll(".mcly-line, .mcly-sub").forEach((old) => { old.classList.add("out"); setTimeout(() => old.remove(), 250); });
   if (!text) return;
+  if (audioLevel() === null) shake.v = Math.max(shake.v, 0.6);
+  if (simple) {
+    const sub = document.createElement("div");
+    sub.className = "mcly-sub";
+    sub.textContent = text;
+    box.appendChild(sub);
+    sub.style.bottom = aboveDock(box.getBoundingClientRect()) + "px";
+    return;
+  }
   const line = buildLyricLine(text, S.lyricsFx, partMs);
   box.appendChild(line);
   placeLyric(line, false);

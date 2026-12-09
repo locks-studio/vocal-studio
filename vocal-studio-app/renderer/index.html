@@ -546,6 +546,8 @@
           <div class="group">
             <div class="row"><span>Lecteur musique</span><button class="switch" id="musicOn" role="switch" aria-label="Afficher le lecteur musique"></button></div>
             <div class="row"><span>Paroles autour des avatars</span><button class="switch" id="lyricsOn" role="switch" aria-label="Afficher les paroles autour des avatars"></button></div>
+            <div class="label">Type de sous-titres</div>
+            <div class="seg two" id="lyricsModeSeg"><button data-v="dynamic">Dynamiques</button><button data-v="simple">Simples</button></div>
             <div class="label">Effet des paroles</div>
             <div class="seg" id="lyricsFxSeg"><!-- boutons créés par music.js (LYRIC_FX) --></div>
             <details class="setup-adv" id="lyricsMixBox"><summary>Styles utilisés par Mélange</summary><div class="mix-list" id="lyricsMixList"></div></details>
@@ -555,6 +557,11 @@
             <div class="seg" id="lyricsEnergySeg"><button data-v="0.6">Calme</button><button data-v="1">Normale</button><button data-v="1.8">Folle</button></div>
             <div class="label">Couleur des paroles</div>
             <div class="seg two" id="lyricsColorSeg"><button data-v="accent">Accent</button><button data-v="cover">Pochette</button></div>
+            <div class="label">Mots affichés à la fois</div>
+            <div class="seg" id="lyricsWordsSeg"><button data-v="2">2</button><button data-v="3">3</button><button data-v="5">5</button><button data-v="8">8</button><button data-v="0">Ligne entière</button></div>
+            <div class="label">Synchro des paroles</div>
+            <div class="seg" id="lyricsSyncSeg"><button data-v="-500">Plus tard</button><button data-v="0">Normale</button><button data-v="500">Plus tôt</button><button data-v="1000">Bien plus tôt</button></div>
+            <div class="row"><span>Le fond tremble au rythme de la musique</span><button class="switch" id="lyricsShake" role="switch" aria-label="Le fond tremble au rythme de la musique"></button></div>
             <div class="row"><span>Les paroles bousculent les avatars (et celui qui parle les pousse)</span><button class="switch" id="lyricsPush" role="switch" aria-label="Les paroles bousculent les avatars qui ne parlent pas"></button></div>
             <div class="music-box" id="musicFields">
               <div class="label">Source</div>

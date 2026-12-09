@@ -184,3 +184,13 @@
 .mix-list{display:grid;grid-template-columns:repeat(3,1fr);gap:6px 10px;font-size:12.5px;color:var(--fg)}
 .mix-list label{display:flex;align-items:center;gap:6px;cursor:pointer}
 .mix-list input{accent-color:var(--ui);margin:0}
+
+/* Par-dessus les avatars : sous-titres simples, petit bout de texte posé sur un avatar, ou ligne sans place libre */
+.mcly.top{z-index:3}
+/* Sous-titres simples : en bas au milieu, au-dessus de la barre du bas */
+.mcly-sub{position:absolute;left:50%;translate:-50% 0;max-width:min(80%,900px);width:max-content;text-align:center;text-wrap:balance;
+  font:700 calc(clamp(16px,1.9vw,30px) * var(--lys,1))/1.3 var(--f-body);color:#fff;background:rgba(0,0,0,.6);padding:6px 16px;border-radius:10px;
+  text-shadow:0 1px 2px rgba(0,0,0,.6);animation:subIn .15s ease-out both}
+.mcly-sub.out{animation:subOut .2s ease-in both}
+@keyframes subIn{from{opacity:0}}
+@keyframes subOut{to{opacity:0}}
