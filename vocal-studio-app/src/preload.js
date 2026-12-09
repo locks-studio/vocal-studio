@@ -22,6 +22,7 @@ contextBridge.exposeInMainWorld("studio", {
     deaf: (v) => ipcRenderer.invoke("voice:deaf", v),
     leave: () => ipcRenderer.invoke("voice:leave"),
     summon: () => ipcRenderer.invoke("voice:summon"),
+    useDiscord: () => ipcRenderer.invoke("voice:useDiscord"),
     join: (c, g) => ipcRenderer.invoke("voice:join", c, g),
     user: (a) => ipcRenderer.invoke("voice:user", a),
     home: () => ipcRenderer.invoke("voice:home"),
@@ -50,7 +51,9 @@ contextBridge.exposeInMainWorld("studio", {
   },
   presence: { set: (p) => ipcRenderer.send("presence:set", p) },
   bg: {
-    pick: (kind) => ipcRenderer.invoke("bg:pick", kind),
+    pick: (kind, keep) => ipcRenderer.invoke("bg:pick", kind, keep),
+    read: (url) => ipcRenderer.invoke("bg:read", url),
+    save: (name, bytes) => ipcRenderer.invoke("bg:save", name, bytes),
     wallpaperEngine: () => ipcRenderer.invoke("we:list"),
   },
   lyrics: {

@@ -10,10 +10,14 @@ const { installCommunity, CREATE_VOICE, TEMP_PREFIX } = require("./community");
 const EMPTY_LEAVE_MS = 30_000;
 
 class StudioBot extends EventEmitter {
-  constructor(token) {
+  // helperTokens : jetons des bots d'appoint (HELPER_TOKENS). Discord ne laisse un compte bot que dans UN vocal par
+  // serveur : chaque bot d'appoint invité sur le serveur permet de suivre un vocal de plus, en même temps.
+  constructor(token, helperTokens = []) {
     super();
     this.token = token;
-    this.speaking = new Map(); // guildId → Set(userId)
+    this.helperTokens = helperTokens;
+    this.helpers = []; // { client, group } : un client Discord par bot d'appoint (vocal seulement)
+    this.speaking = new Map(); // salon vocal → Set(userId)
     this.levels = new Map(); // userId → volume lissé, de 0 (silence) à 1 (très fort)
     this.levelTimer = null;
     this.emptyTimers = new Map();
@@ -52,8 +56,37 @@ class StudioBot extends EventEmitter {
     }
   }
 
+  // Les bots d'appoint : ils ne font que rejoindre un vocal et écouter qui parle (pas de commandes, pas de tchat)
+  startHelpers() {
+    if (this.helpers.length || !this.helperTokens.length) return;
+    this.helperTokens.forEach((token, i) => {
+      const client = new Client({ intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildVoiceStates] });
+      const h = { client, group: "aide" + (i + 1), n: i + 1 };
+      client.once(Events.ClientReady, (c) => { console.log(`Bot d'appoint ${h.n} connecté : ${c.user.tag} (${c.guilds.cache.size} serveur·s)`); this.emit("change"); });
+      this.helpers.push(h);
+      client.login(token).catch((e) => console.error(`Bot d'appoint ${h.n} : connexion impossible (${e.message})`));
+    });
+  }
+  // Tous les bots qui peuvent tenir un vocal : le principal d'abord, puis les bots d'appoint connectés
+  agents() { return [{ client: this.client, group: "default", n: 0 }, ...this.helpers].filter((a) => a.client.isReady()); }
+  agentIds() { return new Set(this.agents().map((a) => a.client.user.id)); }
+  // Les bots d'appoint, pour l'accueil et la vue admin : nom, en ligne, serveurs, lien d'invitation
+  helperInfo() {
+    return this.helpers.map((h) => {
+      const u = h.client.user;
+      return {
+        n: h.n, online: h.client.isReady(), name: u ? u.username : null, id: u ? u.id : null,
+        servers: h.client.isReady() ? h.client.guilds.cache.size : 0,
+        busy: h.client.isReady() ? [...h.client.guilds.cache.keys()].filter((g) => this.liveConn(g, h.group)).length : 0,
+        // Rejoindre un vocal, le voir, entendre qui parle : rien d'autre
+        invite: u ? `https://discord.com/oauth2/authorize?client_id=${u.id}&scope=bot&permissions=${1024 + 1048576}` : null,
+      };
+    });
+  }
+
   async onReady(c) {
     console.log(`Bot connecté : ${c.user.tag} (${c.guilds.cache.size} serveur·s)`);
+    this.startHelpers();
     // Propriétaire de l'application Discord : lui seul a la vue administrateur (ADMIN_IDS pour en ajouter d'autres)
     try {
       const app = await c.application.fetch();
@@ -82,10 +115,32 @@ class StudioBot extends EventEmitter {
     return null;
   }
 
-  botChannelId(guildId) {
-    const conn = getVoiceConnection(guildId);
-    if (!conn || conn.state.status === VoiceConnectionStatus.Destroyed) return null;
-    return conn.joinConfig.channelId;
+  liveConn(guildId, group) {
+    const conn = getVoiceConnection(guildId, group);
+    return conn && conn.state.status !== VoiceConnectionStatus.Destroyed ? conn : null;
+  }
+  // Les vocaux de ce serveur où un de nos bots est présent
+  botChannels(guildId) {
+    const out = new Set();
+    for (const a of this.agents()) { const c = this.liveConn(guildId, a.group); if (c) out.add(c.joinConfig.channelId); }
+    return out;
+  }
+  // Le bot (et sa connexion) qui est dans ce vocal
+  agentIn(guildId, channelId) {
+    for (const a of this.agents()) { const c = this.liveConn(guildId, a.group); if (c && c.joinConfig.channelId === channelId) return { agent: a, conn: c }; }
+    return null;
+  }
+  // Un bot libre sur ce serveur (invité, pas déjà dans un vocal, autorisé à entrer dans ce salon)
+  freeAgent(channel) {
+    const P = PermissionFlagsBits;
+    for (const a of this.agents()) {
+      const g = a.client.guilds.cache.get(channel.guild.id);
+      if (!g || this.liveConn(g.id, a.group)) continue;
+      const ch = g.channels.cache.get(channel.id), me = g.members.me;
+      const perms = ch && me && ch.permissionsFor(me);
+      if (perms && perms.has(P.ViewChannel) && perms.has(P.Connect)) return a;
+    }
+    return null;
   }
 
   // État envoyé à l'appli : même forme que la connexion locale (RPC)
@@ -99,14 +154,15 @@ class StudioBot extends EventEmitter {
     const { guild, channel, vs } = loc;
     const info = { id: channel.id, name: channel.name, guild: guild.name, guildId: guild.id };
     const settings = { mute: !!(vs.selfMute || vs.serverMute), deaf: !!(vs.selfDeaf || vs.serverDeaf) };
-    if (this.botChannelId(guild.id) !== channel.id) {
+    if (!this.agentIn(guild.id, channel.id)) {
       const perms = channel.permissionsFor(guild.members.me);
       const canJoin = !!perms && perms.has(PermissionFlagsBits.Connect) && perms.has(PermissionFlagsBits.ViewChannel);
       return { ...base, status: "bot-absent", canJoin, channel: info, members: [], settings };
     }
-    const speaking = this.speaking.get(guild.id) || new Set();
+    const speaking = this.speaking.get(channel.id) || new Set();
+    const ours = this.agentIds();
     const members = [...channel.members.values()]
-      .filter((m) => m.id !== this.client.user.id)
+      .filter((m) => !ours.has(m.id))
       .map((m) => {
         // Avatar animé (GIF) : son identifiant commence par « a_ »
         const hash = m.avatar || m.user.avatar;
@@ -133,21 +189,34 @@ class StudioBot extends EventEmitter {
   // ——— Rejoindre / quitter ———
   async join(channel) {
     const guild = channel.guild;
-    const old = getVoiceConnection(guild.id);
-    if (old && old.joinConfig.channelId === channel.id && old.state.status !== VoiceConnectionStatus.Destroyed) return;
-    if (old) old.destroy();
+    if (this.agentIn(guild.id, channel.id)) return;
+    let agent = this.freeAgent(channel);
+    if (!agent) {
+      // Plus de bot libre : on reprend un bot dont le vocal n'a plus personne avec Hush ouvert (rien n'est perdu)
+      for (const a of this.agents()) {
+        const c = this.liveConn(guild.id, a.group);
+        const ch = c && guild.channels.cache.get(c.joinConfig.channelId);
+        if (c && !(ch && ch.members.some((m) => this.isHushUser(m.id)))) { c.destroy(); agent = a; break; }
+      }
+    }
+    if (!agent) {
+      const n = this.botChannels(guild.id).size;
+      throw new Error(`Les ${n} bot${n > 1 ? "s" : ""} Hush de ce serveur ${n > 1 ? "sont" : "est"} déjà dans un autre vocal suivi. Pour suivre un vocal de plus en même temps, invite un bot d'appoint sur le serveur (Hush › Admin › Bots d'appoint).`);
+    }
+    const g = agent.client.guilds.cache.get(guild.id) || guild;
 
     // selfDeaf doit rester à false : sinon Discord n'envoie pas le signal « untel parle »
     const conn = joinVoiceChannel({
-      channelId: channel.id, guildId: guild.id, adapterCreator: guild.voiceAdapterCreator,
+      channelId: channel.id, guildId: guild.id, adapterCreator: g.voiceAdapterCreator, group: agent.group,
       selfDeaf: false, selfMute: true,
     });
     const set = new Set();
-    this.speaking.set(guild.id, set);
+    this.speaking.set(channel.id, set);
+    const ours = this.agentIds();
     // Mesure du volume : on décode la voix en direct, on calcule son niveau (RMS en dB), puis on jette le son
     const listening = new Set();
     const listen = (id) => {
-      if (listening.has(id) || id === this.client.user.id) return;
+      if (listening.has(id) || ours.has(id)) return;
       let stream;
       try { stream = conn.receiver.subscribe(id, { end: { behavior: EndBehaviorType.AfterSilence, duration: 400 } }); }
       catch { return; }
@@ -171,7 +240,7 @@ class StudioBot extends EventEmitter {
     conn.receiver.speaking.on("start", (id) => { set.add(id); listen(id); this.emit("change"); });
     conn.receiver.speaking.on("end", (id) => { set.delete(id); this.emit("change"); });
     conn.on("stateChange", (_o, n) => {
-      if (n.status === VoiceConnectionStatus.Destroyed) this.speaking.delete(guild.id);
+      if (n.status === VoiceConnectionStatus.Destroyed && this.speaking.get(channel.id) === set) this.speaking.delete(channel.id);
       this.emit("change");
     });
     conn.on(VoiceConnectionStatus.Disconnected, async () => {
@@ -197,9 +266,12 @@ class StudioBot extends EventEmitter {
     this.levelTimer = setTimeout(() => { this.levelTimer = null; this.emit("change"); }, 80);
   }
 
-  leave(guildId) {
-    const conn = getVoiceConnection(guildId);
-    if (conn) conn.destroy();
+  // Quitter un vocal précis (channelId), ou tous les vocaux de ce serveur
+  leave(guildId, channelId) {
+    for (const a of this.agents()) {
+      const c = this.liveConn(guildId, a.group);
+      if (c && (!channelId || c.joinConfig.channelId === channelId)) c.destroy();
+    }
   }
 
   async summon(userId) {
@@ -302,7 +374,7 @@ class StudioBot extends EventEmitter {
 
   dismiss(userId) {
     const loc = this.findUser(userId);
-    if (loc) this.leave(loc.guild.id);
+    if (loc) this.leave(loc.guild.id, loc.channel.id);
   }
 
   // Photo de profil d'un utilisateur (pour la page d'accueil de l'appli)
@@ -322,8 +394,7 @@ class StudioBot extends EventEmitter {
     for (const guild of this.client.guilds.cache.values()) {
       const me = await guild.members.fetch(userId).catch(() => null);
       if (!me) continue;
-      const speaking = this.speaking.get(guild.id) || new Set();
-      const botChan = this.botChannelId(guild.id);
+      const covered = this.botChannels(guild.id);
       for (const ch of guild.channels.cache.values()) {
         if (!ch.isVoiceBased() || !ch.members.size || !ch.permissionsFor(me).has(P.ViewChannel)) continue;
         const humans = [...ch.members.values()].filter((m) => !m.user.bot);
@@ -331,11 +402,11 @@ class StudioBot extends EventEmitter {
         rooms.push({
           guild: { id: guild.id, name: guild.name, icon: guild.iconURL({ size: 64, extension: "png" }) },
           channel: { id: ch.id, name: ch.name },
-          live: botChan === ch.id,
+          live: covered.has(ch.id),
           count: humans.length,
           members: humans.slice(0, 10).map((m) => ({
             id: m.id, name: m.displayName, avatar: av(m), hush: hushIds.has(m.id),
-            speaking: botChan === ch.id && speaking.has(m.id), muted: !!(m.voice.selfMute || m.voice.serverMute),
+            speaking: !!(this.speaking.get(ch.id) && this.speaking.get(ch.id).has(m.id)), muted: !!(m.voice.selfMute || m.voice.serverMute),
             video: !!m.voice.selfVideo, stream: !!m.voice.streaming,
           })),
         });
@@ -425,24 +496,27 @@ class StudioBot extends EventEmitter {
   onVoiceState(oldS, newS) {
     this.onTempVoice(oldS, newS).catch((e) => console.warn("Vocal temporaire :", e.message));
     const guild = newS.guild;
-    const chanId = this.botChannelId(guild.id);
-    if (chanId) {
-      // Part tout seul si plus aucun humain n'est dans le salon
+    for (const chanId of this.botChannels(guild.id)) {
+      // Chaque bot part tout seul si plus aucun humain n'est dans son salon
       const chan = guild.channels.cache.get(chanId);
       const humans = chan ? chan.members.filter((m) => !m.user.bot).size : 0;
-      clearTimeout(this.emptyTimers.get(guild.id));
-      if (humans === 0) this.emptyTimers.set(guild.id, setTimeout(() => this.leave(guild.id), EMPTY_LEAVE_MS));
+      const key = guild.id + ":" + chanId;
+      clearTimeout(this.emptyTimers.get(key));
+      if (humans === 0) this.emptyTimers.set(key, setTimeout(() => this.leave(guild.id, chanId), EMPTY_LEAVE_MS));
     }
     if (oldS.id === newS.id && oldS.channelId !== newS.channelId) {
-      const set = this.speaking.get(guild.id);
+      const set = oldS.channelId && this.speaking.get(oldS.channelId);
       if (set) set.delete(newS.id);
     }
+    const chanId = oldS.channelId && this.agentIn(guild.id, oldS.channelId) ? oldS.channelId : null;
     // Quelqu'un qui a Hush ouvert est déplacé (ou change de salon) sur ce serveur : le bot le suit, sinon Hush
     // montrerait encore l'ancien salon. Seulement si plus personne avec Hush ne reste dans l'ancien salon.
-    if (chanId && oldS.id === newS.id && oldS.channelId === chanId && newS.channel && newS.channelId !== chanId && this.isHushUser(newS.id)) {
+    // Avec plusieurs bots : le nouveau salon est suivi par un bot libre, et l'ancien garde le sien s'il reste quelqu'un avec Hush.
+    if (chanId && oldS.id === newS.id && newS.channel && newS.channelId !== chanId && this.isHushUser(newS.id) && !this.agentIn(guild.id, newS.channelId)) {
       const old = guild.channels.cache.get(chanId);
       const stays = old ? old.members.some((m) => m.id !== newS.id && this.isHushUser(m.id)) : false;
-      if (!stays) this.join(newS.channel).catch((e) => console.warn("Suivre après un déplacement :", e.message));
+      if (!stays) this.leave(guild.id, chanId);
+      this.join(newS.channel).catch((e) => console.warn("Suivre après un déplacement :", e.message));
     }
     this.emit("change");
   }
@@ -462,8 +536,9 @@ class StudioBot extends EventEmitter {
     } else if (i.commandName === "installer-hush") {
       return this.installServer(i);
     } else if (i.commandName === "hush-stop") {
-      this.leave(i.guildId);
-      await i.reply({ content: `${this.client.user.username} a quitté le salon.`, flags: MessageFlags.Ephemeral });
+      // Ton vocal seulement (les autres vocaux suivis du serveur restent) ; hors vocal : tous les vocaux du serveur
+      this.leave(i.guildId, voice ? voice.id : undefined);
+      await i.reply({ content: voice ? `Hush ne suit plus **${voice.name}**.` : `${this.client.user.username} a quitté les vocaux du serveur.`, flags: MessageFlags.Ephemeral });
     }
   }
 

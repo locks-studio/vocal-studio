@@ -10,6 +10,19 @@ const PRESET_KEYS = ["skin", "accent", "layout", "vertical", "vertNameTop", "fre
   "ring", "ringFrom", "ringColor", "ringColor2", "glow", "voiceMin", "avShadow", "avOutline", "avOutlineAuto", "avAnim", "speed", "joinAnim",
   "names", "cards", "hideMuted", "showMe", "namePos", "nameSize", "nameShift", "nameFit", "nameMask", "nameHover", "font", "pixel",
   "glitch", "glitchAmt", "glitchVoice", "glitchStyle", "fxTv", "avOutlineColor", "avOutlineCustom", "cursor", "cursorColor", "cursorSize", "musicOn", "playerColor", "playerBg", "playerW", "playerPos", "playerStyle", "camView"];
+// Un préréglage garde TOUS les réglages de Hush (look, sons, paroles, vue appel, effets…), sauf ce qui est
+// personnel ou propre à ce PC : tes préréglages eux-mêmes, tes notes, les volumes par personne, l'historique, la caméra choisie…
+const PRESET_SKIP = new Set(["userPresets", "notes", "userGain", "userVol", "localMuted", "hiddenUsers", "avBase", "history", "chanNames",
+  "chanStats", "favChans", "friendColors", "myCursors", "onboarded", "tab", "panel", "reports", "adminView", "sbGuests", "camDevice",
+  "musicTitle", "musicCover", "richPresence", "streamVol", "status", "demo"]);
+for (const k of Object.keys(DEFAULTS)) if (!PRESET_SKIP.has(k) && !PRESET_KEYS.includes(k)) PRESET_KEYS.push(k);
+// Les fonds (fichiers) encore utilisés : le fond actuel, ceux des préréglages et des profils. Hush ne les efface jamais.
+function bgFilesInUse() {
+  const out = new Set([S.bgImage]);
+  for (const p of S.userPresets || []) out.add(p.data && p.data.bgImage);
+  try { for (const x of Object.values(readProfiles().list)) if (x) { out.add(x.bgImage); for (const p of x.userPresets || []) out.add(p.data && p.data.bgImage); } } catch {}
+  return [...out].filter((u) => /^vsmedia:\/\/bg\//.test(u || ""));
+}
 // Applique un préréglage : un réglage absent (préréglage d'une ancienne version) reprend sa valeur de base
 function applyLook(data) {
   for (const k of PRESET_KEYS) {
@@ -65,8 +78,18 @@ function renderPresets() {
     ul.appendChild(li);
   });
 }
-function exportPreset(p) {
-  const blob = new Blob([JSON.stringify({ hush: 1, name: p.name, data: p.data }, null, 2)], { type: "application/json" });
+async function exportPreset(p) {
+  // Le fond (image ou vidéo) part avec le préréglage, pour que la personne qui l'importe ait exactement le même rendu
+  const out = { hush: 1, name: p.name, data: p.data };
+  if (/^vsmedia:\/\/bg\//.test(p.data.bgImage || "")) {
+    const f = await window.studio.bg.read(p.data.bgImage).catch(() => null);
+    if (f) {
+      let bin = "";
+      for (let i = 0; i < f.bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, f.bytes.subarray(i, i + 0x8000));
+      out.bgFile = { name: f.name, data: btoa(bin) };
+    } else showToast("Fond trop lourd (plus de 60 Mo) : le préréglage est exporté sans lui");
+  }
+  const blob = new Blob([JSON.stringify(out)], { type: "application/json" });
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
   a.download = p.name.replace(/[\\/:*?"<>|]+/g, "_") + ".hush";
@@ -91,7 +114,15 @@ async function importHush(files) {
       if (!j || typeof j.data !== "object") throw new Error();
       // On ne garde que les réglages de look connus : un fichier ne peut rien toucher d'autre
       const name = String(j.name || f.name.replace(/\.hush$/i, "")).slice(0, 40);
-      S.userPresets = [...(S.userPresets || []).filter((p) => p.name !== name), { name, data: lookOf(j.data) }];
+      const data = lookOf(j.data);
+      // Fond joint au fichier : on l'installe ; sinon un fond de l'autre PC (introuvable ici) est retiré
+      if (j.bgFile && typeof j.bgFile.data === "string") {
+        const bin = atob(j.bgFile.data), bytes = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        const r = await window.studio.bg.save(String(j.bgFile.name || ""), bytes).catch(() => null);
+        if (r) { data.bgImage = r.url; data.bgKind = r.kind; data.bg = "image"; }
+      } else if (/^vsmedia:\/\/bg\//.test(data.bgImage || "")) { data.bgImage = null; if (data.bg === "image") data.bg = DEFAULTS.bg; }
+      S.userPresets = [...(S.userPresets || []).filter((p) => p.name !== name), { name, data }];
       n++;
     } catch { showToast(`« ${f.name} » n'est pas un préréglage Hush`); }
   }
