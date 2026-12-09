@@ -48,6 +48,37 @@ function release(version, text, badHash) {
   assert.throws(() => ins.launch("demo"), /Réparer/);
   ins.uninstall("demo");
   assert.equal(ins.installed("demo"), null);
+  // Réparation qui échoue (logiciel ouvert) : tout ce qui touche aux dossiers du logiciel doit se faire avec
+  // process.noAsar = true. Sinon Electron ouvre resources/app.asar comme une archive, le garde ouvert, et plus rien
+  // ne peut être réparé ni désinstallé tant que le launcher tourne (vu le 06/12/2026 avec Hush 0.6.6).
+  s = await ins.install(release("2.0.0", "quatre"), () => {});
+  const seen = [];
+  const { rmSync, renameSync } = fs;
+  const watch = (name, real) => function (p, ...rest) { if (String(p).startsWith(ins.appsDir)) seen.push({ name, p: String(p), noAsar: process.noAsar === true }); return real.call(fs, p, ...rest); };
+  fs.rmSync = watch("rmSync", rmSync);
+  fs.renameSync = function (from, to) {
+    if (String(from) === s.dir) throw Object.assign(new Error("occupé"), { code: "EBUSY" }); // le logiciel tourne
+    return watch("renameSync", renameSync)(from, to);
+  };
+  try {
+    await assert.rejects(ins.install(release("2.0.0", "quatre"), () => {}), /sans doute ouvert/);
+  } finally { fs.rmSync = rmSync; fs.renameSync = renameSync; }
+  const staging = s.dir + ".tmp";
+  assert(seen.some((x) => x.p === staging), "le dossier temporaire est bien nettoyé");
+  for (const x of seen) assert(x.noAsar, `${x.name}(${path.relative(ins.appsDir, x.p)}) appelé sans process.noAsar`);
+  assert(!process.noAsar, "noAsar remis à faux après coup");
+  assert(!fs.existsSync(staging), "pas de dossier .tmp qui traîne");
+  assert.equal(fs.readFileSync(ins.installed("demo").exec, "utf8"), "quatre", "la version en place reste intacte");
+  // Pas disponible pour ce système : refusé, et noAsar n'est pas laissé allumé
+  await assert.rejects(ins.install({ id: "autre", name: "Autre", version: "1.0.0", downloads: {} }, () => {}), /pas encore disponible/);
+  assert(!process.noAsar, "noAsar éteint après un refus");
+  // Désinstallation impossible (logiciel ouvert) : message clair, il reste dans la liste pour réessayer
+  fs.rmSync = (p, ...rest) => { if (String(p) === path.join(ins.appsDir, "demo")) throw Object.assign(new Error("occupé"), { code: "EBUSY" }); return rmSync.call(fs, p, ...rest); };
+  try { assert.throws(() => ins.uninstall("demo"), /sans doute ouvert/); } finally { fs.rmSync = rmSync; }
+  assert(ins.state.demo, "toujours dans la liste");
+  assert(!process.noAsar, "noAsar éteint après l'échec");
+  ins.uninstall("demo");
+  assert.equal(ins.installed("demo"), null);
   fs.rmSync(tmp, { recursive: true, force: true });
   console.log("installeur : tous les tests passent");
 })().catch((e) => { console.error(e); process.exit(1); });
