@@ -186,7 +186,34 @@ function useMode(mode) {
 }
 // État du bot, avec ton micro et ton casque de StreamKit quand il est branché à côté
 const skMic = () => session === botLink && streamKit && streamKit.status === "ready";
-const botState = (s) => skMic() ? { ...s, mic: true, settings: streamKit.settings } : s;
+// Mode auto : le bot est absent de ton vocal (occupé dans un autre vocal du serveur) mais ton Discord (StreamKit)
+// voit ce vocal → on affiche le salon d'après ton Discord : qui est là, qui parle, muets. Seul le niveau de volume manque.
+function skCovers(s) {
+  if (session !== botLink || !streamKit || streamKit.status !== "ready" || !s || s.status !== "bot-absent" || !s.channel) return null;
+  const k = streamKit.snapshot();
+  return k && k.channel && k.channel.id === s.channel.id ? k : null;
+}
+function botState(s) {
+  const k = skCovers(s);
+  if (k) return { ...withGuildAv(k), mode: "bot", via: "discord", controls: s.controls, me: s.me || k.me, mic: true, settings: streamKit.settings };
+  // Le bot n a pas pu venir tout seul : on dit pourquoi (par exemple, déjà pris dans un autre vocal)
+  if (s && s.status === "bot-absent" && s.channel && autoSummon.chan === s.channel.id && autoSummon.error && !s.error) s = { ...s, error: autoSummon.error };
+  return skMic() ? { ...s, mic: true, settings: streamKit.settings } : s;
+}
+// Bot absent de ton vocal : on le fait venir tout seul (une fois par salon et par minute). S'il est déjà pris
+// dans un autre vocal du serveur, Hush reste sur ton Discord.
+const autoSummon = { chan: null, at: 0, error: null };
+function autoSummonBot(s) {
+  if (session !== botLink || !s || s.status !== "bot-absent" || !s.canJoin || !s.channel) return;
+  if (autoSummon.chan === s.channel.id && Date.now() - autoSummon.at < 60_000) return;
+  autoSummon.chan = s.channel.id; autoSummon.at = Date.now(); autoSummon.error = null;
+  botLink.summonWait().catch((e) => {
+    autoSummon.error = e.message;
+    // Bot occupé et ton Discord déjà autorisé une fois : on le branche pour suivre ce vocal
+    if (data.skToken && streamKit && streamKit.status !== "ready") streamKit.start();
+    send("voice:state", botState(botLink.snapshot()));
+  });
+}
 // Sans bot / connexion directe : Discord ne donne que la photo de base ; les photos de serveur viennent du cache
 // de ton propre Discord (voir discord-cache.js). Relu au plus une fois par minute, quand quelqu'un manque.
 const discordCache = require("./discord-cache");
@@ -636,13 +663,15 @@ app.whenReady().then(() => {
     if (session === streamKit) return send("voice:state", withGuildAv(state));
     // À côté du bot : on renvoie l'état du bot seulement quand ton micro, ton casque ou la liaison change
     const k = `${state.status}|${state.settings && state.settings.mute}|${state.settings && state.settings.deaf}`;
+    // Mode auto (vocal suivi par ton Discord) : chaque changement (qui parle, qui arrive) part tout de suite
+    if (session === botLink && skCovers(botLink.snapshot())) return send("voice:state", botState(botLink.snapshot()));
     if (session === botLink && k !== skKey) { skKey = k; send("voice:state", botState(botLink.snapshot())); }
   });
   launcherSession();
   botLink = new BotLink(botStore, (url) => safeOpen(url), (state) => {
     // Compte lié au bot (page Discord dans le navigateur) : retour sur Hush dès que c'est fait
     if (state.status === "ready" && botLink.loggedInAt && Date.now() - botLink.loggedInAt < 120_000) { botLink.loggedInAt = 0; bringToFront(); }
-    if (session === botLink) send("voice:state", botState(state));
+    if (session === botLink) { autoSummonBot(state); send("voice:state", botState(state)); }
   });
   botLink.meta = { version: app.getVersion(), os: process.platform };
   // Compte lié (page « C'est bon ! » dans le navigateur) : Hush revient devant tout de suite, en vocal ou pas
@@ -749,6 +778,9 @@ ipcMain.handle("config:logout", () => {
 ipcMain.handle("bot:login", () => botLink.login());
 // Faire venir le bot : aussi en connexion directe, par le lien au bot (s'il est relié), qui sait dans quel vocal tu es.
 // Réponse : { ok } ou { ok: false, error } avec la raison exacte.
+// Mode auto : suivre ton vocal par ton Discord (StreamKit), quand le bot est déjà pris ailleurs sur ce serveur.
+// Discord demande « Autoriser » une seule fois.
+ipcMain.handle("voice:useDiscord", () => { if (session === botLink && streamKit) streamKit.start(); return true; });
 ipcMain.handle("voice:summon", async () => {
   if (!botLink || !botLink.ws || botLink.ws.readyState !== 1) return { ok: false, error: "Ton compte n'est pas lié au bot Hush : Accueil › Connexion › « Lier au bot »." };
   try { await botLink.summonWait(); return { ok: true }; } catch (e) { return { ok: false, error: e.message }; }
@@ -838,7 +870,10 @@ ipcMain.handle("music:volume", (_e, value) => {
   else if (musicSource === "spotify") return spotify.volume(v);
 });
 ipcMain.handle("sounds:list", () => sounds.list());
-ipcMain.handle("bg:pick", (e, kind) => sounds.pickBackground(winOf(e), kind));
+ipcMain.handle("bg:pick", (e, kind, keep) => sounds.pickBackground(winOf(e), kind, Array.isArray(keep) ? keep.map(String) : []));
+// Préréglage exporté avec son fond : lire le fichier du fond, et le réinstaller à l'import
+ipcMain.handle("bg:read", (_e, url) => sounds.readBackground(String(url || "")));
+ipcMain.handle("bg:save", (_e, name, bytes) => (bytes instanceof Uint8Array ? sounds.saveBackground(String(name || ""), Buffer.from(bytes)) : null));
 // Rich Presence : l'identifiant de l'appli Discord (connexion directe), sinon celui du bot (donné par son serveur)
 const presence = new Presence(async () => {
   const c = store.getConfig();

@@ -393,7 +393,14 @@ function drawStatusPick() {
   $("#statusRow").hidden = !Home.friends;
   if (Home.friends) box.replaceChildren(...statusPicker().childNodes);
 }
-window.studio.friends.onChanged(() => { if (!MINI) friendOp("list"); });
+// Connexion au bot (re)faite : on relit tout de suite les infos du compte (admin, rôle), sinon l onglet Admin
+// pouvait rester caché si Hush avait demandé ces infos avant d être connecté
+window.studio.friends.onChanged(async () => {
+  if (MINI) return;
+  friendOp("list");
+  Home.info = await window.studio.bot.info(); Home.infoAt = Date.now();
+  if (typeof drawHome === "function") drawHome();
+});
 // Le code ami dans ce qu'on a collé : « Mon code ami : AB12CD », un lien, des espaces… on retrouve les 6 caractères
 function pickFriendCode(text) {
   const words = String(text || "").toUpperCase().split(/[^A-Z0-9]+/).filter(Boolean);
@@ -750,7 +757,19 @@ async function drawAdmin(force) {
     row.append(tp, bar);
     sv.append(row);
   }
-  cols.append(on, top, sv,
+  // Bots d'appoint : chacun permet de suivre un vocal de plus en même temps sur un serveur où il est invité
+  const hp = s.helpers || [];
+  const hb = card("Bots d'appoint", hp.length);
+  if (!hp.length) hb.append(h("p", "hint", "Aucun pour l'instant. Un bot ne peut être que dans un vocal par serveur : pour en suivre plusieurs à la fois, crée d'autres bots sur le portail Discord et mets leurs jetons dans HELPER_TOKENS (fichier .env du bot), puis redémarre le bot."));
+  for (const b of hp) {
+    const row = h("div", "ad-person");
+    const t = h("div", "hm-ptext");
+    t.append(h("b", "", b.name || `Bot d'appoint ${b.n}`), h("small", "", b.online ? `En ligne · ${b.servers} serveur${b.servers > 1 ? "s" : ""} · ${b.busy} en vocal` : "Hors ligne (jeton refusé ?)"));
+    row.append(t);
+    if (b.invite) { const inv = h("button", "ghost small", "Inviter"); inv.onclick = () => window.studio.win.inviteBot(b.invite); row.append(inv); }
+    hb.append(row);
+  }
+  cols.append(on, top, sv, hb,
     bars("Versions (en ligne)", s.versions, (k) => "Hush " + k),
     bars("Systèmes (en ligne)", s.systems),
     bars("Rôles donnés", s.roles, (k) => (ROLE_INFO[k] || ROLE_INFO.standard).label, (k) => (ROLE_INFO[k] || ROLE_INFO.standard).color));

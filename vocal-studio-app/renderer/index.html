@@ -471,12 +471,20 @@
               <div class="bg-grp"><small class="bg-grp-t">Personnalisé</small><div class="bg-pick"><button data-v="profile" title="Profil"><span class="bg-dot"></span><small>Profil</small></button><button data-v="we" id="bgWe" title="Wallpaper Engine (clic : choisir un fond)" hidden><span class="bg-dot"></span><small>Wallpaper Engine</small></button><button data-v="image" title="Image ou GIF (clic : en choisir une)"><span class="bg-dot"></span><small>Image / GIF</small></button><button data-v="video" title="Vidéo (clic : en choisir une)"><span class="bg-dot"></span><small>Vidéo</small></button></div></div>
             </div>
             <button class="ghost gone" id="bgPick" hidden>Choisir un fond</button>
-            <p class="hint bg-res" id="bgRes" hidden><b>Meilleure qualité :</b> la taille de ton écran (souvent 1920 × 1080, ou 2560 × 1440).<br>Image : PNG, JPG ou WebP. Vidéo : MP4 (H.264) ou WebM, en boucle, 30 ou 60 images/s, moins de 100 Mo ; le son est coupé. GIF : 1280 × 720 suffit (au-delà, ça devient lourd).</p>
+            <p class="hint bg-res" id="bgRes" hidden><b>Meilleure qualité :</b> la taille de ton écran (souvent 1920 × 1080, ou 2560 × 1440).<br>Image : PNG, JPG ou WebP. Vidéo : MP4 (H.264) ou WebM, en boucle, 30 ou 60 images/s, moins de 100 Mo ; son coupé de base (activable plus bas). GIF : 1280 × 720 suffit (au-delà, ça devient lourd).</p>
             <button class="ghost gone" id="wePick" hidden>Changer de fond Wallpaper Engine</button>
             <div class="row" id="bgColorRow" hidden><label for="bgColor" id="bgColorLabel">Couleur du fond</label><input type="color" id="bgColor"></div>
             <div class="row" id="bgColor2Row" hidden><label for="bgColor2">Couleur 2</label><input type="color" id="bgColor2"></div>
             <input type="file" id="bgFile" accept="image/*" hidden>
             <p class="hint">« Profil » : la photo de profil de celui qui parle, en grand et floutée. « Double dégradé » : deux couleurs au choix. « Image / GIF » et « Vidéo » gardent ton fichier en pleine qualité. Clique à nouveau sur un rond déjà choisi pour changer de fichier.</p>
+          </div>
+          <div class="group" id="bgSoundGroup" hidden>
+            <div class="row"><span>Son de la vidéo de fond</span><button class="switch" id="bgSound" role="switch" aria-label="Son de la vidéo de fond"></button></div>
+            <div id="bgVolRow">
+              <div class="label"><label for="bgVol">Volume de la vidéo</label><output id="bgVolOut"></output></div>
+              <input type="range" id="bgVol" min="0" max="1" step="0.05">
+            </div>
+            <p class="hint">Le son joue tant que la fenêtre de Hush est ouverte, et se coupe quand tu la réduis.</p>
           </div>
           <div class="group" id="bgZoomGroup" hidden>
             <div class="label"><span>Taille de l'image</span></div>

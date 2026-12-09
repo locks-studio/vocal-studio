@@ -73,7 +73,7 @@ class SoundLibrary {
   }
 
   // Choisir un fond : copié tel quel (aucune perte de qualité, les GIF restent animés). On garde les 12 derniers.
-  async pickBackground(win, kind) {
+  async pickBackground(win, kind, keep = []) {
     const vids = { name: "Vidéos (MP4, WebM, MOV)", extensions: ["mp4", "webm", "mov"] };
     const imgs = { name: "Images et GIF", extensions: ["jpg", "jpeg", "png", "webp", "gif", "avif"] };
     const r = await dialog.showOpenDialog(win, {
@@ -87,8 +87,30 @@ class SoundLibrary {
     if (!BG_TYPES[ext]) return null;
     const file = crypto.randomBytes(6).toString("hex") + "." + ext;
     fs.copyFileSync(r.filePaths[0], path.join(this.bgDir, file));
+    this.pruneBackgrounds([file, ...keep]);
+    return { url: `vsmedia://bg/${file}`, kind: BG_TYPES[ext].startsWith("video") ? "video" : "image" };
+  }
+  // On garde les 12 derniers fonds, plus tous ceux qu'un préréglage ou un profil utilise encore
+  pruneBackgrounds(keep) {
+    const used = new Set(keep.map((u) => String(u).replace(/^vsmedia:\/\/bg\//, "")));
     const old = fs.readdirSync(this.bgDir).map((f) => ({ f, t: fs.statSync(path.join(this.bgDir, f)).mtimeMs })).sort((a, b) => b.t - a.t);
-    for (const o of old.slice(12)) fs.rmSync(path.join(this.bgDir, o.f), { force: true });
+    for (const o of old.slice(12)) if (!used.has(o.f)) fs.rmSync(path.join(this.bgDir, o.f), { force: true });
+  }
+  // Le fichier d'un fond vsmedia://bg/<fichier> (pour l'exporter dans un préréglage), 60 Mo au plus
+  readBackground(url) {
+    const m = /^vsmedia:\/\/bg\/([a-f0-9]{12}\.([a-z0-9]+))$/.exec(url);
+    if (!m || !BG_TYPES[m[2]]) return null;
+    const p = path.join(this.bgDir, m[1]);
+    if (!fs.existsSync(p) || fs.statSync(p).size > 60 * 1024 * 1024) return null;
+    return { name: m[1], bytes: new Uint8Array(fs.readFileSync(p)) };
+  }
+  // Fond reçu dans un préréglage importé : copié dans le dossier des fonds sous un nouveau nom
+  saveBackground(name, bytes) {
+    const ext = path.extname(name).slice(1).toLowerCase();
+    if (!BG_TYPES[ext] || bytes.length > 60 * 1024 * 1024) return null;
+    fs.mkdirSync(this.bgDir, { recursive: true });
+    const file = crypto.randomBytes(6).toString("hex") + "." + ext;
+    fs.writeFileSync(path.join(this.bgDir, file), bytes);
     return { url: `vsmedia://bg/${file}`, kind: BG_TYPES[ext].startsWith("video") ? "video" : "image" };
   }
 

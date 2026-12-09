@@ -65,7 +65,7 @@ function adminStats() {
     hours: Math.round(hours), reportCount: reports.list.length,
     inVoice: [...seen.values()].filter((p) => p.inVoice).length, video: [...seen.values()].filter((p) => p.cam || p.screen).length,
     active24h: active(86_400_000), active7d: active(7 * 86_400_000), ranked: Object.keys(usage).length,
-    versions: count("version"), systems: count("os"), roles: roleCount,
+    versions: count("version"), systems: count("os"), roles: roleCount, helpers: bot.helperInfo(),
     top: Object.entries(usage).map(([id, u]) => ({ id, name: u.name || "?", avatar: u.avatar || null, hours: Math.round((u.minutes / 60) * 10) / 10 })).sort((a, b) => b.hours - a.hours).slice(0, 5),
   };
 }
@@ -267,6 +267,7 @@ const server = http.createServer((req, res) => {
       servers: bot.client.isReady() ? bot.client.guilds.cache.size : 0,
       clientId: DISCORD_CLIENT_ID,
       invite: `https://discord.com/oauth2/authorize?client_id=${DISCORD_CLIENT_ID}&scope=bot%20applications.commands&permissions=${INVITE_PERMS}`,
+      helpers: bot.helperInfo().map(({ n, online, name, invite }) => ({ n, online, name, invite })),
     }));
   } else if (url.pathname === "/usage/top") {
     // Les 20 plus gros utilisateurs (pseudo, photo, heures) : public, comme un tableau des scores
@@ -337,7 +338,10 @@ setInterval(() => { const now = Date.now(); for (const [k, v] of rpcHits) if (v.
 setInterval(() => { for (const [k, p] of pending) if (Date.now() - p.at > 600_000) pending.delete(k); }, 60_000).unref();
 
 // ——— Liaison en direct avec les applis ———
-const bot = new StudioBot(DISCORD_TOKEN);
+// Bots d'appoint (facultatif) : HELPER_TOKENS dans .env, jetons séparés par des virgules. Chacun permet de suivre un vocal
+// de plus en même temps sur un serveur où il est invité (Discord limite un compte bot à un vocal par serveur).
+const HELPER_TOKENS = String(process.env.HELPER_TOKENS || "").split(/[\s,]+/).filter(Boolean);
+const bot = new StudioBot(DISCORD_TOKEN, HELPER_TOKENS);
 bot.isHushUser = (id) => [...clients].some((x) => x.user && x.user.id === id); // pour suivre quelqu'un de déplacé
 // 256 Ko par message au plus (un message énorme ne peut pas faire tomber le serveur)
 const wss = new WebSocketServer({ server, path: "/ws", maxPayload: 256 * 1024 });

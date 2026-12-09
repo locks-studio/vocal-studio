@@ -22,7 +22,7 @@ const SHAPES = {
   squircle: { r: "30%", c: "none" },
 };
 const DEFAULTS = { skin: "nuit", layout: "strip", shape: "round", bg: "pinkspace", glow: 25, speed: 1, accent: null, names: true, cards: true, hideMuted: false, panel: true, demo: false, players: 99,
-  ring: "solid", pixel: false, camera: true, bgImage: null, bgColor: "#fcbbdd", bgColor2: "#9b7bff", bgZoom: 1, ringColor2: "#7c6cff", musicOn: true, lyricsOn: false, lyricsFx: "relief", lyricsSize: "1", lyricsEnergy: "1", lyricsColor: "accent", lyricsMixOff: [], lyricsPush: false, lyricsMode: "dynamic", lyricsWords: "5", lyricsSync: "0", lyricsShake: false, musicSource: "pc", volume: 0.8, playerColor: "accent", playerBg: "gradient", playerStyle: "card", zoom: 0.55, tab: "general", chanNames: {}, playerW: null, playerPos: null, autoHide: true, font: "Chomsky", showMe: false, ringColor: null, ringFrom: "origin", voiceMin: 0.4, avShadow: false, bgBlur: 0, blurType: "gaussian", musicTitle: "MADARA-OST", musicCover: null, userPresets: [], notes: {}, userGain: {}, userVol: {}, localMuted: {}, hiddenUsers: [], avBase: [], clipAudio: true, namePos: "top", nameSize: 1, freePos: {}, squash: true, history: [], nameMask: "none", glitch: "off", glitchAmt: 0.5, glitchVoice: true, joinAnim: "pop", avOutline: false, avOutlineAuto: false, nameHover: true, vertNameTop: false, glitchStyle: "rgb", perf: "auto", chanStats: {}, favChans: [], homeSide: "top", homeBg: 1, homeVeilMode: "fade", bgFade: 0, uiDa: "home", nameFit: false, sbGuests: 7, nameShift: 0, friendColors: {}, camView: "tile", camDevice: "", clipLen: "30", clipSource: "screen", replayAuto: false, reports: false, onboarded: false, adminView: true, avAnim: "db", menuFixed: true, fxTv: false, homeTv: true, hideBots: false, camRound: false, streamPos: "top", avOutlineColor: "black", avOutlineCustom: "#ff4fa3", cursor: "system", cursorColor: "#ffffff", cursorSize: 24, cursorImg: null, myCursors: [], richPresence: true, sfx: true, sfxVol: 0.7, bgFit: "cover", bgPanX: 0.5, bgPanY: 0.5,
+  ring: "solid", pixel: false, camera: true, bgImage: null, bgColor: "#fcbbdd", bgColor2: "#9b7bff", bgZoom: 1, ringColor2: "#7c6cff", musicOn: true, lyricsOn: false, lyricsFx: "relief", lyricsSize: "1", lyricsEnergy: "1", lyricsColor: "accent", lyricsMixOff: [], lyricsPush: false, lyricsMode: "dynamic", lyricsWords: "5", lyricsSync: "0", lyricsShake: false, musicSource: "pc", volume: 0.8, playerColor: "accent", playerBg: "gradient", playerStyle: "card", zoom: 0.55, tab: "general", chanNames: {}, playerW: null, playerPos: null, autoHide: true, font: "Chomsky", showMe: false, ringColor: null, ringFrom: "origin", voiceMin: 0.4, avShadow: false, bgBlur: 0, blurType: "gaussian", musicTitle: "MADARA-OST", musicCover: null, userPresets: [], notes: {}, userGain: {}, userVol: {}, localMuted: {}, hiddenUsers: [], avBase: [], clipAudio: true, namePos: "top", nameSize: 1, freePos: {}, squash: true, history: [], nameMask: "none", glitch: "off", glitchAmt: 0.5, glitchVoice: true, joinAnim: "pop", avOutline: false, avOutlineAuto: false, nameHover: true, vertNameTop: false, glitchStyle: "rgb", perf: "auto", chanStats: {}, favChans: [], homeSide: "top", homeBg: 1, homeVeilMode: "fade", bgFade: 0, uiDa: "home", nameFit: false, sbGuests: 7, nameShift: 0, friendColors: {}, camView: "tile", camDevice: "", clipLen: "30", clipSource: "screen", replayAuto: false, reports: false, onboarded: false, adminView: true, avAnim: "db", menuFixed: true, fxTv: false, homeTv: true, hideBots: false, camRound: false, streamPos: "top", avOutlineColor: "black", avOutlineCustom: "#ff4fa3", cursor: "system", cursorColor: "#ffffff", cursorSize: 24, cursorImg: null, myCursors: [], richPresence: true, sfx: true, sfxVol: 0.7, bgFit: "cover", bgPanX: 0.5, bgPanY: 0.5, bgSound: false, bgVol: 0.5,
   // Overlay en jeu : emplacement (coin + décalage, en pixels), taille, écran, et ce qu'il affiche
   ov: { pos: "tl", x: 24, y: 24, w: 280, h: 420, screen: 0, layout: "column", ring: "same", names: true, anim: true, onlyTalk: false, hideMuted: false, opacity: 1 } };
 // Anciennes valeurs par défaut : un réglage jamais touché passe une fois aux nouvelles valeurs de base
@@ -493,7 +493,9 @@ async function renderScreen() {
     if (state.canJoin) {
       card.append(el("p", {}, "Fais venir le bot dans ton salon pour afficher tout le monde. Tu peux aussi taper /hush dans Discord."));
       if (state.error) card.append(el("p", { class: "err" }, state.error));
-      card.append(actions(button("Faire venir le bot", "cta", () => window.studio.voice.summon())));
+      // Mode auto : le bot vient tout seul ; s'il est déjà pris dans un autre vocal du serveur, ton Discord prend le relais
+      card.append(el("p", { class: "hint" }, "Bot déjà pris dans un autre vocal ? Hush peut suivre ce salon par ton Discord (sans le niveau de volume de chaque voix). Discord te demandera « Autoriser » une seule fois."));
+      card.append(actions(button("Faire venir le bot", "cta", () => window.studio.voice.summon()), button("Utiliser mon Discord", "ghost", () => window.studio.voice.useDiscord())));
     } else {
       card.append(el("p", {}, "Le bot n'a pas le droit de rejoindre ce salon. Demande à un admin du serveur de lui donner les permissions « Voir le salon » et « Se connecter »."));
     }
@@ -1272,6 +1274,12 @@ let bgImg = null;
 // Le fond image est un vrai élément de la page (pas dessiné dans le canvas) : pleine résolution,
 // GIF animés et vidéos qui bougent. Il zoome très lentement (effet Ken Burns).
 let bgMediaSrc = null;
+// Son de la vidéo de fond : coupé de base ; activable, avec son volume (il joue tant que la fenêtre est ouverte)
+const bgVolume = () => Math.max(0, Math.min(1, S.bgVol ?? 0.5));
+function bgSoundSync() {
+  const v = $("#bgMedia video");
+  if (v) { v.muted = !S.bgSound || MINI; v.volume = bgVolume(); }
+}
 function loadBgImg() {
   bgImg = null;
   const box = $("#bgMedia");
@@ -1283,13 +1291,13 @@ function loadBgImg() {
   if (!src) return;
   const video = S.bgKind === "video";
   const m = document.createElement(video ? "video" : "img");
-  if (video) Object.assign(m, { muted: true, loop: true, autoplay: true, playsInline: true, preload: "auto", disablePictureInPicture: true, disableRemotePlayback: true });
+  if (video) Object.assign(m, { muted: !S.bgSound, volume: bgVolume(), loop: true, autoplay: true, playsInline: true, preload: "auto", disablePictureInPicture: true, disableRemotePlayback: true });
   m.crossOrigin = "anonymous"; // pour lire ses couleurs (texte blanc ou noir selon le fond)
   m.alt = "";
   m.addEventListener(video ? "loadedmetadata" : "load", layoutBg);
   m.src = src;
   box.appendChild(m);
-  if (video) m.play().catch(() => {});
+  if (video) m.play().catch(() => { if (!m.muted) { m.muted = true; m.play().catch(() => {}); } }); // lecture refusée avec le son : on la relance sans
 }
 // Taille du fond, sans perte de qualité : on calcule nous-mêmes la taille affichée (pas de zoom par « transform »,
 // qui adoucit l'image). « Remplir » couvre la fenêtre (une image d'un autre format est alors agrandie),
@@ -1325,7 +1333,7 @@ document.addEventListener("visibilitychange", () => {
   if (document.hidden) v.pause(); else v.play().catch(() => {});
 });
 async function pickBg(kind) {
-  const r = await window.studio.bg.pick(kind);
+  const r = await window.studio.bg.pick(kind, bgFilesInUse());
   if (!r) return;
   S.bgImage = r.url; S.bgKind = r.kind; S.bg = "image";
   apply();
@@ -1684,6 +1692,7 @@ function drawFriendColors() {
 }
 $("#voiceMin").oninput = (e) => { S.voiceMin = +e.target.value; apply(); };
 $("#sfxVol").oninput = (e) => { S.sfxVol = +e.target.value; apply(); };
+$("#bgVol").oninput = (e) => { S.bgVol = +e.target.value; apply(); };
 $("#sfxVol").onchange = () => Sfx.play("click"); // on entend le nouveau volume en lâchant le curseur
 $("#ringColor2").oninput = (e) => { S.ringColor2 = e.target.value; S.ringFrom = "duo"; apply(); };
 $("#bgColor").oninput = (e) => { S.bgColor = e.target.value; apply(); };
@@ -1706,7 +1715,7 @@ $("#playerSize").oninput = (e) => { S.playerW = +e.target.value; apply(); reques
 $("#bgZoomReset").onclick = () => { S.bgZoom = 1; apply(); };
 $("#bgBlur").oninput = (e) => { S.bgBlur = +e.target.value; apply(); };
 $("#glitchAmt").oninput = (e) => { S.glitchAmt = +e.target.value; apply(); };
-const SWITCHES = ["nameFit", "camera", "names", "showMe", "hideMuted", "autoHide", "avShadow", "clipAudio", "replayAuto", "vertical", "glitchVoice", "avOutline", "nameHover", "vertNameTop", "reports", "adminView", "fxTv", "homeTv", "hideBots", "camRound", "richPresence", "sfx", "lyricsOn", "lyricsPush", "lyricsShake"];
+const SWITCHES = ["nameFit", "camera", "names", "showMe", "hideMuted", "autoHide", "avShadow", "clipAudio", "replayAuto", "vertical", "glitchVoice", "avOutline", "nameHover", "vertNameTop", "reports", "adminView", "fxTv", "homeTv", "hideBots", "camRound", "richPresence", "sfx", "lyricsOn", "lyricsPush", "lyricsShake", "bgSound"];
 // Polices proposées (Google Fonts), chargées à la demande
 // Polices des pseudos : livrées avec Hush (assets/fonts), rien à télécharger
 const FONTS = ["Chomsky", "Alhambra", "Super Whales", "Super Mario 256", "Jersey 75", "Tropi Land", "Fat Kat", "Minecraft", "Kiwi Soda", "TypoSlab Irregular", "JoJo"];
@@ -1870,6 +1879,10 @@ function apply() {
   $("#ringColor2").value = S.ringColor2 || "#7c6cff";
   $("#sfxVol").value = S.sfxVol ?? 0.7; $("#sfxVolOut").textContent = Math.round((S.sfxVol ?? 0.7) * 100) + " %";
   $("#sfxVolRow").hidden = S.sfx === false;
+  $("#bgSoundGroup").hidden = !(S.bg === "image" && S.bgImage && S.bgKind === "video");
+  $("#bgVolRow").hidden = !S.bgSound;
+  $("#bgVol").value = bgVolume(); $("#bgVolOut").textContent = Math.round(bgVolume() * 100) + " %";
+  bgSoundSync();
   $("#voiceMin").value = S.voiceMin; $("#voiceMinOut").textContent = S.voiceMin ? Math.round(S.voiceMin * 100) + " %" : "aucune";
   // Flou du fond
   const blur = S.bgBlur;
