@@ -450,7 +450,7 @@ function createWindow() {
   win.webContents.on("will-navigate", (e) => e.preventDefault());
   win.on("maximize", () => send("win:state", { maximized: true }));
   win.on("unmaximize", () => send("win:state", { maximized: false }));
-  win.on("closed", () => { if (mini && !mini.isDestroyed()) mini.close(); if (discordBtn) discordBtn.stop(); });
+  win.on("closed", () => { if (settingsWin && !settingsWin.isDestroyed()) settingsWin.close(); if (mini && !mini.isDestroyed()) mini.close(); if (discordBtn) discordBtn.stop(); });
 }
 
 // ——— Temps d'utilisation ———
@@ -923,6 +923,25 @@ ipcMain.handle("win:reload", (e) => e.sender.reload()); // location.reload est b
 ipcMain.handle("win:fullscreen", (e) => { const w = winOf(e); w.setFullScreen(!w.isFullScreen()); });
 ipcMain.handle("win:pin", (e, on) => { const w = winOf(e); w.setAlwaysOnTop(!!on, "floating"); return w.isAlwaysOnTop(); });
 ipcMain.handle("win:mini", () => userToggleMini());
+// Paramètres dans leur propre fenêtre (même page en mode « settings ») ; les réglages passent par le localStorage
+let settingsWin = null;
+ipcMain.handle("win:settings", () => {
+  if (settingsWin && !settingsWin.isDestroyed()) { if (settingsWin.isMinimized()) settingsWin.restore(); settingsWin.focus(); return; }
+  const wa = screen.getPrimaryDisplay().workAreaSize;
+  settingsWin = new BrowserWindow({
+    width: Math.min(820, wa.width - 40), height: Math.min(700, wa.height - 40), minWidth: 420, minHeight: 420,
+    frame: false, backgroundColor: "#0d0b1a", title: `${APP_NAME} · Paramètres`, icon: ICON, show: false,
+    webPreferences: { preload: path.join(__dirname, "preload.js"), contextIsolation: true, nodeIntegration: false, sandbox: true },
+  });
+  settingsWin.loadFile(path.join(__dirname, "..", "renderer", "index.html"), { query: { settings: "1" } });
+  settingsWin.webContents.setWindowOpenHandler(({ url }) => {
+    if (url.startsWith("https://discord.com/") || url.startsWith("https://developer.spotify.com/")) safeOpen(url);
+    return { action: "deny" };
+  });
+  settingsWin.webContents.on("will-navigate", (e) => e.preventDefault());
+  settingsWin.once("ready-to-show", () => settingsWin && settingsWin.show());
+  settingsWin.on("closed", () => { settingsWin = null; });
+});
 
 // ——— Linux : quel bureau, et quel mode d'affichage (lu par lancer-hush.sh au démarrage) ———
 const linuxModeFile = () => path.join(app.getPath("userData"), "linux-display");

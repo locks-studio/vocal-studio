@@ -130,6 +130,7 @@ contextBridge.exposeInMainWorld("studio", {
     pin: (on) => ipcRenderer.invoke("win:pin", on),
     fullscreen: () => ipcRenderer.invoke("win:fullscreen"),
     mini: () => ipcRenderer.invoke("win:mini"),
+    settings: () => ipcRenderer.invoke("win:settings"),
     drag: (phase, mode) => ipcRenderer.send("win:drag", phase, mode),
     focusMain: () => ipcRenderer.invoke("win:main"),
     goDiscord: () => ipcRenderer.invoke("discord:go"),

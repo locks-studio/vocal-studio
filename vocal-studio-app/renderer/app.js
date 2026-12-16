@@ -2,7 +2,9 @@ const $ = (s) => document.querySelector(s);
 const stage = $("#stage");
 const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
 // Mini-fenêtre : même page, ouverte avec ?mini=1 (seulement les avatars, réglages repris de la grande fenêtre)
-const MINI = new URLSearchParams(location.search).has("mini");
+// Fenêtre des paramètres : même page, sans l'appel ni la musique (comme la mini), mais elle enregistre les réglages
+const SETW = new URLSearchParams(location.search).has("settings");
+const MINI = new URLSearchParams(location.search).has("mini") || SETW;
 // Toute erreur de la page va au journal de Hush (et au serveur si la personne a accepté)
 addEventListener("error", (e) => window.studio.report.error({ message: e.message, stack: e.error && e.error.stack }));
 addEventListener("unhandledrejection", (e) => window.studio.report.error({ message: String((e.reason && e.reason.message) || e.reason), stack: e.reason && e.reason.stack }));
@@ -78,6 +80,7 @@ function normS() {
   if (["aurora", "particles", "vignette", "grid"].includes(S.bg)) S.bg = "space";
 }
 normS();
+S.panel = SETW; // jamais ouverts au démarrage de la grande fenêtre
 
 // Quelqu'un parle « vraiment » : Discord le dit, et (si le bot mesure le volume) sa voix dépasse le seuil choisi.
 // Une voix trop faible n'allume pas l'anneau et n'attire pas la caméra.
@@ -85,8 +88,9 @@ normS();
 const lvlOf = (m) => (typeof m.level === "number" ? Math.min(1, m.level * (S.userGain[m.id] ?? 1)) : m.level);
 const heard = (m) => !!(m && m.speaking && !(typeof m.level === "number" && lvlOf(m) < S.voiceMin));
 const save = () => {
-  if (MINI) return; // la mini-fenêtre lit les réglages, elle ne les écrit pas
-  try { localStorage.setItem("vocal-studio", JSON.stringify(S)); }
+  if (MINI && !SETW) return; // la mini-fenêtre lit les réglages, elle ne les écrit pas
+  // panel jamais enregistré à true : sinon les deux fenêtres se renverraient la valeur sans fin
+  try { localStorage.setItem("vocal-studio", JSON.stringify({ ...S, panel: false })); }
   catch { console.warn("Réglages non enregistrés (image trop lourde ?)"); }
 };
 
@@ -858,7 +862,8 @@ addEventListener("keydown", (e) => {
   if (e.key === "Escape" && S.panel) { S.panel = false; apply(); }
 });
 $("#openSetup").onclick = () => { editingConfig = true; S.panel = false; apply(); screenKey = ""; renderScreen(); };
-$("#demoToggle").onclick = () => setDemo(!S.demo);
+// Fenêtre des paramètres : la démo tourne dans la grande fenêtre, qui la lance en lisant le réglage
+$("#demoToggle").onclick = () => { if (SETW) { S.demo = !S.demo; save(); } else setDemo(!S.demo); };
 
 /* ——— Disposition ——— */
 let focusId = null, focusAt = 0;
@@ -1863,6 +1868,9 @@ function applyRing() {
 let colors = null;
 function apply() {
   const b = document.body;
+  // Les paramètres vivent dans leur propre fenêtre : la grande l'ouvre, la fenêtre des paramètres se ferme avec
+  if (!MINI && S.panel) { S.panel = false; window.studio.win.settings(); }
+  if (SETW && !S.panel) { save(); window.studio.win.close(); return; }
   b.dataset.skin = S.skin;
   b.style.setProperty("--glow", S.glow / 100);
   b.style.setProperty("--radius", SHAPES[S.shape].r);
@@ -3289,13 +3297,23 @@ if (!MINI) {
   // (les salons de l'accueil ne sont plus dans un rond de verre)
 }
 $("#gfonts").media = "all"; // polices chargées sans bloquer le premier affichage
-S.panel = false; // les paramètres s'ouvrent avec l'engrenage
+S.panel = SETW; // les paramètres s'ouvrent avec l'engrenage, dans leur fenêtre
+if (SETW) document.body.classList.add("setwin");
+// Un réglage change dans l'autre fenêtre (paramètres ↔ grande fenêtre) : on le reprend ici
+if (!MINI || SETW) addEventListener("storage", (e) => {
+  if (e.key !== "vocal-studio") return;
+  const wasDemo = S.demo;
+  try { S = { ...DEFAULTS, ...JSON.parse(e.newValue || "{}") }; } catch { return; }
+  normS(); S.panel = SETW;
+  apply(); loadBgImg(); syncTiles();
+  if (!MINI && S.demo !== wasDemo) setDemo(S.demo);
+});
 loadBgImg();
 apply();
 refreshSpotify();
 loadSounds();
 sizeCanvas();
-if (MINI) setupMini();
+if (MINI && !SETW) setupMini();
 if (S.demo) setDemo(true);
 else if (MINI) window.studio.voice.state().then((s) => { if (!S.demo) { state = s; syncTiles(); renderChrome(); } });
 else window.studio.voice.start();
