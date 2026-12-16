@@ -35,11 +35,7 @@
       "icon": "../vocal-studio-app/build/icon.png",
       "banner": null,
       "notes": [
-        "Mode auto : le bot vient tout seul dans ton vocal ; s'il est déjà pris dans un autre vocal du serveur, Hush suit ton salon par ton Discord",
-        "Le bot ne quitte plus un vocal où quelqu'un a Hush ouvert pour en rejoindre un autre",
-        "Vidéo de fond : son activable, avec son volume (Paramètres › Fond)",
-        "Préréglages complets : tous les réglages, et le fond (image ou vidéo) est gardé et partagé dans le fichier .hush",
-        "Corrigé : l'onglet Admin s'affiche dès que Hush est connecté au bot"
+        "Les paramètres s'ouvrent dans leur propre fenêtre : tu les gardes à côté et tu vois chaque réglage en direct dans Hush et dans l'overlay"
       ],
       "artifacts": {
         "win32-x64": {
