@@ -497,14 +497,16 @@ app.on("second-instance", (_e, argv) => {
 });
 
 // ——— En fond : zone de notification, démarrage avec le PC ———
-// Réglages (config.json) : keepRunning = fermer la fenêtre garde Hush en fond ; autostart = lancé avec le PC ;
+// Réglages (config.json) : keepRunning = fermer la fenêtre garde Hush en fond (jamais sous Linux) ; autostart = lancé avec le PC ;
 // fullSpeed = pas de ralentissement quand un jeu plein écran recouvre la fenêtre.
 const START_HIDDEN = process.argv.includes("--cache") || process.env.HUSH_START_HIDDEN === "1";
 delete process.env.HUSH_START_HIDDEN;
 let quitting = false, tray = null;
 app.on("before-quit", () => { quitting = true; if (discordBtn) discordBtn.stop(); });
 app.on("activate", () => showMain()); // Mac : clic sur l'icône du Dock
-const bgCfg = () => ({ keepRunning: true, autostart: true, fullSpeed: true, ...(data.background || {}) });
+// Linux : fermer la fenêtre quitte toujours Hush (sans icône près de l'horloge sur beaucoup de bureaux, il fallait le tuer au terminal)
+const CAN_KEEP = process.platform !== "linux";
+const bgCfg = () => ({ keepRunning: true, autostart: true, fullSpeed: true, ...(data.background || {}), ...(CAN_KEEP ? {} : { keepRunning: false }) });
 function showMain() {
   if (!win || win.isDestroyed()) return;
   if (win.isMinimized()) win.restore();
@@ -518,7 +520,7 @@ function refreshTray() {
     { label: ovOpen ? "Cacher l'overlay" : "Afficher l'overlay", accelerator: "CommandOrControl+Shift+H", click: () => userToggleMini() },
     { type: "separator" },
     { label: "Lancer Hush au démarrage du PC", type: "checkbox", checked: c.autostart, click: (i) => setBg({ autostart: i.checked }) },
-    { label: "Garder Hush en fond quand je ferme la fenêtre", type: "checkbox", checked: c.keepRunning, click: (i) => setBg({ keepRunning: i.checked }) },
+    ...(CAN_KEEP ? [{ label: "Garder Hush en fond quand je ferme la fenêtre", type: "checkbox", checked: c.keepRunning, click: (i) => setBg({ keepRunning: i.checked }) }] : []),
     { type: "separator" },
     { label: "Quitter Hush", click: () => { quitting = true; app.quit(); } },
   ]));
@@ -564,7 +566,7 @@ function setBg(patch) {
   refreshTray();
   send("bg:changed", bgCfg());
 }
-ipcMain.handle("bg:get", () => ({ ...bgCfg(), canAutostart: app.isPackaged }));
+ipcMain.handle("bg:get", () => ({ ...bgCfg(), canAutostart: app.isPackaged, canKeep: CAN_KEEP }));
 ipcMain.handle("bg:set", (_e, patch) => {
   const ok = {};
   for (const k of ["keepRunning", "autostart", "fullSpeed"]) if (patch && typeof patch[k] === "boolean") ok[k] = patch[k];

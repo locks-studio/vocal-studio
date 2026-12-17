@@ -641,10 +641,10 @@
         <div class="tab-panel" data-tab="window" role="tabpanel">
           <h4 class="sec">En arrière-plan</h4>
           <div class="group">
-            <div class="row"><span>Garder Hush en fond quand je ferme la fenêtre</span><button class="switch" id="bgKeep" role="switch" aria-label="Garder Hush en fond quand je ferme la fenêtre"></button></div>
+            <div class="row" id="bgKeepRow"><span>Garder Hush en fond quand je ferme la fenêtre</span><button class="switch" id="bgKeep" role="switch" aria-label="Garder Hush en fond quand je ferme la fenêtre"></button></div>
             <div class="row" id="bgAutoRow"><span>Lancer Hush au démarrage de l'ordinateur</span><button class="switch" id="bgAuto" role="switch" aria-label="Lancer Hush au démarrage de l'ordinateur"></button></div>
             <div class="row"><span>Ne jamais ralentir derrière un jeu en plein écran</span><button class="switch" id="bgSpeed" role="switch" aria-label="Ne jamais ralentir derrière un jeu en plein écran"></button></div>
-            <p class="hint">En fond, Hush reste dans la zone de notification, près de l'horloge : l'overlay, le bot et tes amis restent actifs. Clic sur l'icône pour rouvrir Hush, clic droit pour l'overlay ou pour quitter. Au démarrage de l'ordinateur, Hush s'ouvre caché, et l'overlay revient s'il était ouvert.</p>
+            <p class="hint" id="bgHint">En fond, Hush reste dans la zone de notification, près de l'horloge : l'overlay, le bot et tes amis restent actifs. Clic sur l'icône pour rouvrir Hush, clic droit pour l'overlay ou pour quitter. Au démarrage de l'ordinateur, Hush s'ouvre caché, et l'overlay revient s'il était ouvert.</p>
           </div>
           <h4 class="sec">Overlay et fenêtre</h4>
           <div class="group">
