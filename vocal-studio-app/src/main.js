@@ -54,6 +54,8 @@ try {
   // (pas pour Hush Preview compilée : elle garde ses propres réglages, sinon elle se prendrait pour un 2e Hush et se fermerait)
   if (fs.existsSync(oldDir) && !(PREVIEW && app.isPackaged) && !process.argv.some((a) => a.startsWith("--user-data-dir="))) app.setPath("userData", oldDir);
 } catch {}
+// Antivirus qui analyse le HTTPS (Norton, Avast…) : faire confiance aux certificats racine de Windows, avant tout appel réseau
+require("./system-ca").useSystemCertificates(path.join(app.getPath("userData"), "system-ca.txt"));
 
 // ——— Réglages enregistrés (le secret et le jeton sont chiffrés par Windows quand c'est possible) ———
 const file = () => path.join(app.getPath("userData"), "config.json");
