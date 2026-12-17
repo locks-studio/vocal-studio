@@ -1744,7 +1744,7 @@ $("#hideBots").addEventListener("click", () => syncTiles()); // les bots partent
 if (!MINI && window.studio.bg) {
   const BG = { bgKeep: "keepRunning", bgAuto: "autostart", bgSpeed: "fullSpeed" };
   const showBg = (c) => { for (const [id, k] of Object.entries(BG)) $("#" + id).setAttribute("aria-checked", !!c[k]); };
-  window.studio.background.get().then((c) => { showBg(c); $("#bgAutoRow").hidden = !c.canAutostart; });
+  window.studio.background.get().then((c) => { showBg(c); $("#bgAutoRow").hidden = !c.canAutostart; $("#bgKeepRow").hidden = $("#bgHint").hidden = !c.canKeep; });
   window.studio.background.onChanged(showBg);
   for (const [id, k] of Object.entries(BG)) $("#" + id).onclick = async () => showBg(await window.studio.background.set({ [k]: $("#" + id).getAttribute("aria-checked") !== "true" }));
 }

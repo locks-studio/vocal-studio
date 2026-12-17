@@ -35,7 +35,7 @@
       "icon": "../vocal-studio-app/build/icon.png",
       "banner": null,
       "notes": [
-        "Les paramètres s'ouvrent dans leur propre fenêtre : tu les gardes à côté et tu vois chaque réglage en direct dans Hush et dans l'overlay"
+        "Linux : fermer la fenêtre quitte vraiment Hush, overlay compris (l'option « Garder Hush en fond » n'y existe plus)"
       ],
       "artifacts": {
         "win32-x64": {
