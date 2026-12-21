@@ -13,6 +13,7 @@ fabrication (`extraResources`). Toute amélioration visuelle de Hush arrive donc
 
 ## Comment ça marche
 - `src/craig.js` : lit un zip Craig (une piste par personne, pseudos et ID Discord dans info.txt).
+- Vidéos (MP4, MOV, MKV…) : à l'import, `src/main.js` extrait leur son en MP3 dans `imports/videos` (une seule fois par fichier).
 - `src/audio.js` : ffmpeg mesure le volume toutes les 20 ms, avec la même échelle que le bot 1999 (-55 dB → 0, -10 dB → 1).
 - `src/fake-studio.js` : le faux « Discord » que la page de Hush attend ; le vocal vient de la timeline.
 - `src/export-preload.js` : l'horloge maîtrisée de l'export (temps, animations CSS et hasard avancent image par image).

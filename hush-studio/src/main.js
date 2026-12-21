@@ -26,7 +26,8 @@ const path = require("path");
 const fs = require("fs");
 const crypto = require("crypto");
 const { pathToFileURL } = require("url");
-const { analyze, probe } = require("./audio");
+const { analyze, probe, ffmpegPath } = require("./audio");
+const { spawn } = require("child_process");
 const { importZip } = require("./craig");
 
 // Rendu identique d'un PC à l'autre : pas de mise à l'échelle Windows dans la scène exportée
@@ -89,6 +90,32 @@ app.on("web-contents-created", (_e, wc) => {
 });
 
 const AUDIO_EXT = ["flac", "wav", "mp3", "ogg", "opus", "m4a", "aac", "webm", "wma", "aiff", "aif"];
+// Vidéos : on n'en garde que le son, extrait une fois en MP3 dans le dossier d'import
+const VIDEO_EXT = ["mp4", "mov", "mkv", "avi", "m4v", "wmv", "flv", "ts", "mts", "3gp"];
+
+// Le son d'une vidéo → MP3 (192 kb/s). Rangé sous un nom tiré du fichier (taille + date) : la même vidéo
+// importée deux fois n'est convertie qu'une fois.
+function videoToMp3(file) {
+  const st = fs.statSync(file);
+  const id = crypto.createHash("sha1").update(`${file}|${st.size}|${st.mtimeMs}`).digest("hex").slice(0, 10);
+  const base = path.basename(file).replace(/\.[^.]+$/, "").replace(/[\\/:*?"<>|]+/g, "_");
+  const dir = path.join(IMPORTS, "videos");
+  const out = path.join(dir, `${base}-${id}.mp3`);
+  if (fs.existsSync(out) && fs.statSync(out).size > 0) return Promise.resolve(out);
+  fs.mkdirSync(dir, { recursive: true });
+  const tmp = out + ".part";
+  return new Promise((resolve, reject) => {
+    const p = spawn(ffmpegPath(), ["-hide_banner", "-nostdin", "-y", "-i", file, "-map", "0:a:0", "-vn", "-c:a", "libmp3lame", "-b:a", "192k", "-f", "mp3", tmp], { windowsHide: true });
+    let err = "";
+    p.stderr.on("data", (d) => (err = (err + d).slice(-4000)));
+    p.on("error", reject);
+    p.on("close", (code) => {
+      if (code === 0) { try { fs.renameSync(tmp, out); return resolve(out); } catch (e) { return reject(e); } }
+      try { fs.unlinkSync(tmp); } catch {}
+      reject(new Error(/matches no streams|does not contain any stream/i.test(err) ? "cette vidéo n'a pas de son" : "son de la vidéo illisible"));
+    });
+  });
+}
 
 /* ——— Fichiers ——— */
 ipcMain.handle("scene:info", () => ({ url: pathToFileURL(path.join(SCENE_DIR, "index.html")).href }));
@@ -97,7 +124,7 @@ ipcMain.handle("files:pickAudio", async () => {
   const r = await dialog.showOpenDialog(win, {
     title: "Importer des pistes audio ou un enregistrement Craig",
     properties: ["openFile", "multiSelections"],
-    filters: [{ name: "Audio, zip Craig ou photos de profil", extensions: [...AUDIO_EXT, "zip", "png", "jpg", "jpeg", "gif", "webp"] }, { name: "Tous les fichiers", extensions: ["*"] }],
+    filters: [{ name: "Audio, vidéo (le son est gardé), zip Craig ou photos de profil", extensions: [...AUDIO_EXT, ...VIDEO_EXT, "zip", "png", "jpg", "jpeg", "gif", "webp"] }, { name: "Tous les fichiers", extensions: ["*"] }],
   });
   return r.canceled ? [] : r.filePaths;
 });
@@ -113,13 +140,15 @@ ipcMain.handle("files:import", async (_e, paths) => {
         out.files.push(...r.files);
         out.avatars.push(...(r.avatars || []));
         if (r.info && (r.people.length || r.files.length)) out.info = r.info;
+      } else if (VIDEO_EXT.includes(path.extname(p).slice(1).toLowerCase())) {
+        out.files.push({ file: await videoToMp3(p), name: path.basename(p).replace(/\.[^.]+$/, "") });
       } else if (AUDIO_EXT.includes(path.extname(p).slice(1).toLowerCase())) {
         out.files.push({ file: p, name: path.basename(p).replace(/\.[^.]+$/, "") });
       } else if (/\.(png|jpe?g|gif|webp)$/i.test(p) && fs.statSync(p).size < 15e6) {
         const m = /^(\d+)-(.+)$/.exec(path.basename(p).replace(/\.[^.]+$/, ""));
         const ext = path.extname(p).slice(1).toLowerCase().replace("jpg", "jpeg");
         out.avatars.push({ n: m ? +m[1] : null, name: m ? m[2] : path.basename(p).replace(/\.[^.]+$/, ""), data: `data:image/${ext};base64,${fs.readFileSync(p).toString("base64")}` });
-      } else out.errors.push(`${path.basename(p)} : ce n'est pas un fichier audio`);
+      } else out.errors.push(`${path.basename(p)} : ce n'est ni un fichier audio ni une vidéo`);
     } catch (e) {
       out.errors.push(`${path.basename(p)} : ${e.message}`);
     }
@@ -198,8 +227,9 @@ ipcMain.handle("project:locate", async (_e, name) => {
 ipcMain.handle("app:confirmClose", () => { win.forceClose = true; win.close(); });
 
 // Mode test (développement) : HS_TEST_IMPORT=fichier, HS_TEST_SHOT=capture.png, HS_TEST_AT=secondes,
-// HS_TEST_STYLE={"look":{…},"person":{…}} (style de la 1re scène et réglages de la 1re personne, capture « style »)
-ipcMain.handle("test:info", () => (process.env.HS_TEST_SHOT ? { import: process.env.HS_TEST_IMPORT || null, shot: process.env.HS_TEST_SHOT, at: +(process.env.HS_TEST_AT || 0), play: !!process.env.HS_TEST_PLAY, exportOut: process.env.HS_TEST_EXPORT || null, exportLen: +(process.env.HS_TEST_EXPORT_LEN || 5), style: process.env.HS_TEST_STYLE || null } : null));
+// HS_TEST_STYLE={"look":{…},"person":{…}} (style de la 1re scène et réglages de la 1re personne, capture « style »),
+// HS_TEST_VIDEO=fichier.mp4 (son de la vidéo importé sur la ligne de la 1re personne)
+ipcMain.handle("test:info", () => (process.env.HS_TEST_SHOT ? { import: process.env.HS_TEST_IMPORT || null, shot: process.env.HS_TEST_SHOT, at: +(process.env.HS_TEST_AT || 0), play: !!process.env.HS_TEST_PLAY, exportOut: process.env.HS_TEST_EXPORT || null, exportLen: +(process.env.HS_TEST_EXPORT_LEN || 5), style: process.env.HS_TEST_STYLE || null, video: process.env.HS_TEST_VIDEO || null } : null));
 ipcMain.handle("test:shot", async (_e, name) => {
   const img = await win.webContents.capturePage();
   const f = name ? process.env.HS_TEST_SHOT.replace(/\.png$/, `-${name}.png`) : process.env.HS_TEST_SHOT;
