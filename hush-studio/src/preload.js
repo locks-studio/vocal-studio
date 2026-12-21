@@ -19,7 +19,7 @@ contextBridge.exposeInMainWorld("hs", {
   confirmClose: () => ipcRenderer.invoke("app:confirmClose"),
   // Glisser-déposer : le chemin du fichier lâché sur la fenêtre
   exp: {
-    pick: (name) => ipcRenderer.invoke("export:pick", name),
+    pick: (name, clear) => ipcRenderer.invoke("export:pick", name, !!clear),
     begin: (o) => ipcRenderer.invoke("export:begin", o),
     frame: (state, look, dt, warmup) => ipcRenderer.invoke("export:frame", state, look, dt, warmup),
     end: () => ipcRenderer.invoke("export:end"),

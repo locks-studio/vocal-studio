@@ -315,7 +315,7 @@ async function runTest() {
     await window.hs.test.shot();
     if (P.people[0]) { select("person", P.people[0].id); await wait(400); await window.hs.test.shot("person"); }
     select("scene", P.scenes[0].id); await wait(400); await window.hs.test.shot("scene");
-    if (info.exportOut) { pause(); const f = await runExport(info.at, info.at + info.exportLen, info.exportOut, true); console.log("EXPORT " + f); }
+    if (info.exportOut) { pause(); const f = await runExport(info.at, info.at + info.exportLen, info.exportOut, true, /\.mov$/i.test(info.exportOut)); console.log("EXPORT " + f); }
   } catch (e) { console.error(e); }
   window.hs.test.quit();
 }
