@@ -112,7 +112,7 @@ function sceneState(t) {
   for (const p of P.people) {
     const v = voiceAt(p, t);
     if (!v.present) continue;
-    const m = { id: p.id, name: p.name, ...avatarFields(p), muted: false, deaf: false, speaking: v.speaking };
+    const m = { id: p.id, name: p.name, ...avatarFields(p), muted: !!p.muted, deaf: !!p.deaf, video: !!p.video, stream: !!p.stream, speaking: v.speaking && !p.muted && !p.deaf };
     // Passage dessiné à la main : pas de volume, Hush imite une voix tout seul
     if (!v.talk) m.level = Math.round(v.level * 100) / 100;
     members.push(m);

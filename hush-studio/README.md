@@ -22,7 +22,7 @@ fabrication (`extraResources`). Toute amélioration visuelle de Hush arrive donc
 ## Tester sans cliquer
     HS_TEST_SHOT=capture.png HS_TEST_IMPORT=craig.zip HS_TEST_AT=600 HS_TEST_EXPORT=essai.mp4 HS_TEST_EXPORT_LEN=5 npx electron .
 Importe, vérifie les gestes de montage (journal `capture.log`), prend des captures, exporte 5 s, puis quitte.
-`HS_TEST_DATA=dossier` isole les données de test.
+`HS_TEST_DATA=dossier` isole les données de test. `HS_TEST_STYLE='{"look":{"layout":"plunge"},"person":{"video":true}}'` applique un style à la 1re scène (capture `-style`).
 
 ## Fabriquer
 `npm run dist:win` (ou par GitHub : workflows « Construire » et « Version Mac »). Le zip va dans `dist/`,

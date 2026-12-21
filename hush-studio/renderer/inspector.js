@@ -1,11 +1,22 @@
 /* ——— Panneau de droite : réglages de ce qui est sélectionné ———
    Rien : le projet · Personne : pseudo, photo, couleur, volume · Bloc : volume, ligne · Scène : le style Hush */
-const LOOK_DEF = { layout: "strip", skin: "nuit", bg: "pinkspace", ring: "solid", avAnim: "db", shape: "round", names: true, camera: true, glow: 25, bgColor: "#fcbbdd", bgColor2: "#9b7bff", ringColor: null, ringFrom: "origin" };
-const LAYOUTS = [["strip", "Bande"], ["film", "Cinéma 3D"], ["cinema", "Dynamique"], ["grid", "Grille"], ["orbit", "Orbite"], ["free", "Libre"], ["scene", "Scène"], ["discord", "Discord"]];
-const SKINS = [["nuit", "Nuit"], ["aurore", "Aurore"], ["braise", "Braise"], ["glace", "Glace"], ["neon", "Néon"], ["vert", "Halo vert"], ["papier", "Papier"]];
-const BGS = [["pinkspace", "Espace rose"], ["space", "Espace"], ["solid", "Uni"], ["gradient", "Dégradé"], ["duo", "Double dégradé"], ["profile", "Profil"], ["image", "Image"]];
-const RINGS = [["solid", "Plein"], ["aura", "Aura"], ["wave", "Vagues"], ["flame", "Flammes"], ["gradient", "Dégradé"]];
+// Valeurs de base = celles de Hush (un réglage absent d'une scène reprend la valeur de base de Hush)
+const LOOK_DEF = { layout: "strip", bg: "pinkspace", ring: "solid", avAnim: "db", shape: "round", names: true, camera: true, glow: 25,
+  bgColor: "#fcbbdd", bgColor2: "#9b7bff", ringColor: null, ringColor2: "#7c6cff", ringFrom: "origin", voiceMin: 0.4, speed: 1,
+  avShadow: false, avOutline: false, avOutlineColor: "black", avOutlineCustom: "#ff4fa3", joinAnim: "pop", fxTv: false,
+  namePos: "top", nameShift: 0, nameSize: 1, nameFit: false, font: "Chomsky", nameMask: "none",
+  bgBlur: 0, blurType: "gaussian", bgFade: 0, bgZoom: 1, bgFit: "cover" };
+const LAYOUTS = [["strip", "Bande"], ["film", "Cinéma 3D"], ["cinema", "Dynamique"], ["plunge", "Plongée"], ["grid", "Grille"], ["orbit", "Orbite"], ["free", "Libre"], ["scene", "Scène"], ["discord", "Discord"]];
+const BGS = [["pinkspace", "Espace rose"], ["space", "Espace"], ["solid", "Uni"], ["gradient", "Dégradé"], ["duo", "Double dégradé"], ["profile", "Profil"], ["image", "Image / GIF"]];
+const RINGS = [["solid", "Plein"], ["aura", "Spaghetti"], ["wave", "Ondes"], ["gradient", "Dégradé"]];
+const RING_FROM = [["origin", "Base"], ["avatar", "Profil"], ["ambi", "Ambilight"], ["custom", "Unicolor"], ["duo", "Dégradé 2 couleurs"]];
 const ANIMS = [["db", "Selon le volume"], ["rhythm", "En rythme"], ["off", "Immobile"]];
+const JOINS = [["pop", "Rebond"], ["fade", "Fondu"], ["none", "Aucune"]];
+const OUTLINES = [["black", "Noir"], ["auto", "Couleur de l'avatar"], ["custom", "Au choix"]];
+const NAME_MASKS = [["none", "Non"], ["hide", "Masqués"], ["blur", "Flous"]];
+const BLURS = [["gaussian", "Doux"], ["motion", "Mouvement"], ["frost", "Verre dépoli"]];
+const FITS = [["cover", "Remplir"], ["native", "Taille réelle"], ["contain", "Entière"]];
+const FONTS = ["Chomsky", "Alhambra", "Super Whales", "Super Mario 256", "Jersey 75", "Tropi Land", "Fat Kat", "Minecraft", "Kiwi Soda", "TypoSlab Irregular", "JoJo"];
 const label = (list, v) => (list.find((x) => x[0] === v) || [, v])[1];
 const lookVal = (look, k) => (k in look ? look[k] : LOOK_DEF[k]);
 const lookLabel = (look) => [label(LAYOUTS, lookVal(look, "layout")), label(BGS, lookVal(look, "bg")), look.presetName].filter(Boolean).join(" · ");
@@ -93,6 +104,10 @@ function personPanel(box, p) {
   const senTxt = h("span", {}, `Sensibilité de l'anneau : ${Math.round(p.sens * 100)} %`);
   box.append(h("label", { class: "field" }, senTxt, slider(0.3, 3, 0.01, p.sens, (v) => { p.sens = v; senTxt.textContent = `Sensibilité de l'anneau : ${Math.round(v * 100)} %`; Scene.lastSent = ""; })));
   box.append(h("p", { class: "note" }, "La sensibilité règle à partir de quel volume l'anneau s'allume, sans changer le son."));
+  box.append(h("h4", {}, "Dans Hush"));
+  const flag = (txt, k) => toggleRow(txt, !!p[k], (v) => { checkpoint(); p[k] = v; Scene.lastSent = ""; renderInspector(); });
+  box.append(flag("Micro coupé", "muted"), flag("Casque coupé (sourdine)", "deaf"), flag("Badge caméra", "video"), flag("Badge LIVE (en stream)", "stream"));
+  box.append(h("p", { class: "note" }, "Comme sur Discord, pour toute la vidéo. Micro ou casque coupé : l'anneau ne s'allume plus, même si la piste a du son (le son reste dans la vidéo)."));
   box.append(h("h4", {}, "Ajouter"));
   box.append(h("div", { class: "row" },
     h("button", { onclick: () => importInto(p.id) }, "Un fichier audio"),
@@ -136,8 +151,18 @@ function scenePanel(box, s) {
     } }, "Importer un préréglage Hush"),
   ));
   box.append(h("p", { class: "note" }, "Dans Hush : Paramètres › Préréglages › ⇩ exporte un fichier .hush à importer ici. Tout le visuel est repris."));
+  // Un curseur : la scène bouge pendant le glisser, une seule étape d'annulation au lâcher
+  const range = (txt, k, min, max, step, show = (v) => v) => {
+    const t = h("span", {}, `${txt} : ${show(lookVal(s.look, k))}`);
+    return h("label", { class: "field", style: "margin-top:10px" }, t, slider(min, max, step, lookVal(s.look, k), (v) => { s.look[k] = v; delete s.look.presetName; t.textContent = `${txt} : ${show(v)}`; }));
+  };
+  const pct = (v) => `${Math.round(v * 100)} %`;
+  const gap = () => h("div", { style: "height:8px" });
+
   box.append(h("h4", {}, "Disposition"));
   box.append(seg(LAYOUTS, lookVal(s.look, "layout"), (v) => set("layout", v)));
+  box.append(toggleRow("Caméra qui suit celui qui parle", lookVal(s.look, "camera"), (v) => set("camera", v)));
+
   box.append(h("h4", {}, "Fond"));
   box.append(h("div", { class: "bg-grid" }, BGS.map(([v, l]) => h("button", { "aria-pressed": String(v === lookVal(s.look, "bg")), onclick: async () => {
     if (v === "image") {
@@ -154,21 +179,62 @@ function scenePanel(box, s) {
   const c1 = colorPick(lookVal(s.look, "bgColor"), (v) => (s.look.bgColor = v));
   const c2 = colorPick(lookVal(s.look, "bgColor2"), (v) => (s.look.bgColor2 = v));
   box.append(h("div", { class: "row", style: "margin-top:8px" }, h("div", { class: "swatch" }, c1, "Couleur 1"), h("div", { class: "swatch" }, c2, "Couleur 2")));
-  box.append(h("h4", {}, "Couleurs de l'interface"));
-  box.append(seg(SKINS, lookVal(s.look, "skin"), (v) => set("skin", v)));
+  if (lookVal(s.look, "bg") === "image") {
+    box.append(gap(), seg(FITS, lookVal(s.look, "bgFit"), (v) => set("bgFit", v), "seg"));
+    box.append(range("Zoom de l'image", "bgZoom", 0.25, 3, 0.05, pct));
+  }
+  box.append(range("Flou", "bgBlur", 0, 80, 1));
+  box.append(gap(), seg(BLURS, lookVal(s.look, "blurType"), (v) => set("blurType", v), "seg"));
+  box.append(range("Assombrir", "bgFade", 0, 0.9, 0.05, pct));
+
   box.append(h("h4", {}, "Anneau"));
   box.append(seg(RINGS, lookVal(s.look, "ring"), (v) => set("ring", v)));
-  const rc = colorPick(lookVal(s.look, "ringColor") || "#fcbbdd", (v) => { s.look.ringColor = v; s.look.ringFrom = "custom"; });
-  box.append(h("div", { class: "row", style: "margin-top:8px" }, h("div", { class: "swatch" }, rc, "Couleur de l'anneau"),
-    lookVal(s.look, "ringFrom") === "custom" ? h("button", { class: "ghost", onclick: () => { checkpoint(); s.look.ringFrom = "origin"; s.look.ringColor = null; renderInspector(); } }, "Par défaut") : null));
-  const gl = h("span", {}, `Lueur : ${lookVal(s.look, "glow")}`);
-  box.append(h("label", { class: "field", style: "margin-top:10px" }, gl, slider(0, 100, 1, lookVal(s.look, "glow"), (v) => { s.look.glow = v; gl.textContent = `Lueur : ${v}`; })));
+  box.append(h("p", { class: "note", style: "margin:10px 0 4px" }, "Couleur"));
+  const from = lookVal(s.look, "ringFrom");
+  box.append(seg(RING_FROM, from, (v) => {
+    checkpoint();
+    s.look.ringFrom = v;
+    if ((v === "custom" || v === "duo") && !s.look.ringColor) s.look.ringColor = "#fcbbdd";
+    delete s.look.presetName;
+    renderInspector();
+  }));
+  if (from === "custom" || from === "duo") {
+    const rc = colorPick(lookVal(s.look, "ringColor") || "#fcbbdd", (v) => { s.look.ringColor = v; });
+    const rc2 = from === "duo" ? colorPick(lookVal(s.look, "ringColor2"), (v) => { s.look.ringColor2 = v; }) : null;
+    box.append(h("div", { class: "row", style: "margin-top:8px" }, h("div", { class: "swatch" }, rc, from === "duo" ? "Couleur 1" : "Couleur de l'anneau"),
+      rc2 ? h("div", { class: "swatch" }, rc2, "Couleur 2") : null));
+  }
+  box.append(range("Lueur", "glow", 0, 100, 1));
+  box.append(range("Ignorer les voix trop faibles", "voiceMin", 0, 1, 0.01, pct));
+  box.append(h("p", { class: "note" }, "Sous ce volume (souffle, bruit de fond), l'anneau ne s'allume pas et la caméra ne va pas sur la personne."));
+
   box.append(h("h4", {}, "Avatars"));
   box.append(seg(ANIMS, lookVal(s.look, "avAnim"), (v) => set("avAnim", v)));
-  box.append(h("div", { style: "height:8px" }));
-  box.append(seg([["round", "Ronds"], ["squircle", "Carrés"]], lookVal(s.look, "shape"), (v) => set("shape", v), "seg"));
+  box.append(range("Vitesse des animations", "speed", 0.4, 2, 0.1, (v) => `× ${(+v).toFixed(1)}`));
+  box.append(gap(), seg([["round", "Ronds"], ["squircle", "Carrés"]], lookVal(s.look, "shape"), (v) => set("shape", v), "seg"));
+  box.append(h("p", { class: "note", style: "margin:10px 0 4px" }, "Arrivée d'une personne"));
+  box.append(seg(JOINS, lookVal(s.look, "joinAnim"), (v) => set("joinAnim", v), "seg"));
+  box.append(toggleRow("Ombre portée (couleurs de la photo)", lookVal(s.look, "avShadow"), (v) => set("avShadow", v)));
+  box.append(toggleRow("Contour", lookVal(s.look, "avOutline"), (v) => set("avOutline", v)));
+  if (lookVal(s.look, "avOutline")) {
+    box.append(seg(OUTLINES, lookVal(s.look, "avOutlineColor"), (v) => set("avOutlineColor", v), "seg"));
+    if (lookVal(s.look, "avOutlineColor") === "custom") box.append(h("div", { class: "swatch", style: "margin-top:8px" }, colorPick(lookVal(s.look, "avOutlineCustom"), (v) => (s.look.avOutlineCustom = v)), "Couleur du contour"));
+  }
+  box.append(toggleRow("Vieille télé (noir et blanc, lignes, neige)", lookVal(s.look, "fxTv"), (v) => set("fxTv", v)));
+
+  box.append(h("h4", {}, "Pseudos"));
   box.append(toggleRow("Afficher les pseudos", lookVal(s.look, "names"), (v) => set("names", v)));
-  box.append(toggleRow("Caméra qui suit celui qui parle", lookVal(s.look, "camera"), (v) => set("camera", v)));
+  if (lookVal(s.look, "names")) {
+    box.append(seg([["top", "En haut"], ["bottom", "En bas"]], lookVal(s.look, "namePos"), (v) => set("namePos", v), "seg"));
+    const font = h("select", {}, FONTS.map((f) => h("option", { value: f, selected: f === lookVal(s.look, "font") }, f)));
+    font.onchange = () => set("font", font.value);
+    box.append(h("div", { style: "margin-top:10px" }, field("Police", font)));
+    box.append(range("Taille", "nameSize", 0.5, 2, 0.05, pct));
+    box.append(range("Hauteur", "nameShift", -40, 40, 1));
+    box.append(toggleRow("Adapter la taille à chaque pseudo", lookVal(s.look, "nameFit"), (v) => set("nameFit", v)));
+    box.append(h("p", { class: "note", style: "margin:6px 0 4px" }, "Cacher les pseudos"));
+    box.append(seg(NAME_MASKS, lookVal(s.look, "nameMask"), (v) => set("nameMask", v), "seg"));
+  }
   box.append(h("h4", {}, "Découper"));
   box.append(h("div", { class: "row" },
     h("button", { onclick: () => splitScene(now()) }, "Nouvelle scène ici"),

@@ -194,8 +194,9 @@ ipcMain.handle("project:locate", async (_e, name) => {
 });
 ipcMain.handle("app:confirmClose", () => { win.forceClose = true; win.close(); });
 
-// Mode test (développement) : HS_TEST_IMPORT=fichier, HS_TEST_SHOT=capture.png, HS_TEST_AT=secondes
-ipcMain.handle("test:info", () => (process.env.HS_TEST_SHOT ? { import: process.env.HS_TEST_IMPORT || null, shot: process.env.HS_TEST_SHOT, at: +(process.env.HS_TEST_AT || 0), play: !!process.env.HS_TEST_PLAY, exportOut: process.env.HS_TEST_EXPORT || null, exportLen: +(process.env.HS_TEST_EXPORT_LEN || 5) } : null));
+// Mode test (développement) : HS_TEST_IMPORT=fichier, HS_TEST_SHOT=capture.png, HS_TEST_AT=secondes,
+// HS_TEST_STYLE={"look":{…},"person":{…}} (style de la 1re scène et réglages de la 1re personne, capture « style »)
+ipcMain.handle("test:info", () => (process.env.HS_TEST_SHOT ? { import: process.env.HS_TEST_IMPORT || null, shot: process.env.HS_TEST_SHOT, at: +(process.env.HS_TEST_AT || 0), play: !!process.env.HS_TEST_PLAY, exportOut: process.env.HS_TEST_EXPORT || null, exportLen: +(process.env.HS_TEST_EXPORT_LEN || 5), style: process.env.HS_TEST_STYLE || null } : null));
 ipcMain.handle("test:shot", async (_e, name) => {
   const img = await win.webContents.capturePage();
   const f = name ? process.env.HS_TEST_SHOT.replace(/\.png$/, `-${name}.png`) : process.env.HS_TEST_SHOT;
