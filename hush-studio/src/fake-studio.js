@@ -19,6 +19,8 @@ function makeStudio(ipcRenderer, timers = globalThis) {
     music: { source: ok(true), volume: ok(true), control: ok(true), onState: none },
     sounds: { list: ok([]), add: ok([]), attachLrc: ok(null), remove: ok([]), setCover: ok(null), record: ok(null), rename: ok(null) },
     bg: { pick: ok(null) },
+    // Réglages « en arrière-plan » de Hush (0.6.10+) : sans objet dans Hush Studio
+    background: { get: ok({ keepRunning: false, autostart: false, fullSpeed: true, canAutostart: false, canKeep: false }), set: ok({ keepRunning: false, autostart: false, fullSpeed: true }), onChanged: none },
     lyrics: { get: ok(null) },
     cover: { find: ok(null) },
     spotify: { get: ok({ clientId: "", connected: false, redirect: "" }), save: ok(null), login: ok(null), logout: ok(null) },

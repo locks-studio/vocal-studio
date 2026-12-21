@@ -9,11 +9,12 @@ function safeOpen(url) {
   try { u = new URL(String(url)); } catch { return; }
   if (u.protocol === "https:" || u.protocol === "discord:") shell.openExternal(u.toString());
 }
-// Toute page créée (fenêtres, overlay, pages cachées) : jamais de <webview>, jamais de nouvelle fenêtre, jamais de
-// navigation vers un autre site, et seuls les fichiers créés par l'appli elle-même (blob:, data:) se téléchargent
+// Toute page créée (fenêtres, overlay, pages cachées) : jamais de nouvelle fenêtre, jamais de navigation vers un
+// autre site, et seuls les fichiers créés par l'appli elle-même (blob:, data:) se téléchargent.
+// Le seul <webview> permis est l'aperçu de la scène (vérifié plus bas) : bloquer tous les webviews ici laissait
+// l'aperçu noir.
 const guardedSessions = new WeakSet();
 app.on("web-contents-created", (_e, wc) => {
-  wc.on("will-attach-webview", (e) => e.preventDefault());
   wc.on("will-navigate", (e, url) => { if (!url.startsWith("file://")) e.preventDefault(); });
   wc.setWindowOpenHandler(({ url }) => { safeOpen(url); return { action: "deny" }; });
   if (!guardedSessions.has(wc.session)) {
@@ -77,6 +78,8 @@ function createWindow() {
 // La scène (webview) ne charge que le rendu de Hush et notre faux « Discord »
 app.on("web-contents-created", (_e, wc) => {
   wc.on("will-attach-webview", (_ev, prefs, params) => {
+    // Seule la fenêtre principale peut afficher un webview, et seulement la page de Hush
+    if (!win || wc !== win.webContents || !params.src.startsWith(pathToFileURL(SCENE_DIR).href)) return _ev.preventDefault();
     prefs.preload = path.join(__dirname, "scene-preload.js");
     prefs.contextIsolation = true;
     prefs.nodeIntegration = false;
