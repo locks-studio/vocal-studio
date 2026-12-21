@@ -1,7 +1,7 @@
 {
   "name": "hush-studio",
   "productName": "Hush Studio",
-  "version": "0.1.2",
+  "version": "0.2.0",
   "description": "Monte tes vocaux Discord dans le style Hush : pistes audio, scène animée, export vidéo",
   "main": "src/main.js",
   "private": true,

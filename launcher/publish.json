@@ -62,7 +62,7 @@
       "name": "Hush Studio",
       "kind": "Montage de vocaux",
       "tagline": "Tu as oublié d'enregistrer ton vocal avec Hush ? Importe l'audio, Hush Studio recrée la scène et sort la vidéo.",
-      "description": "Importe un enregistrement Craig (une piste par personne) ou tes propres fichiers audio : chaque personne s'anime avec le vrai volume de sa voix, dans le style Hush. Coupe, déplace, change de scène sur la timeline, puis exporte en MP4 1080p 60 i/s, horizontal ou vertical.",
+      "description": "Importe un enregistrement Craig (une piste par personne) ou tes propres fichiers audio : chaque personne s'anime avec le vrai volume de sa voix, dans le style Hush. Coupe, déplace, change de scène sur la timeline, puis exporte en MP4 1080p 60 i/s, horizontal ou vertical, ou en vidéo à fond transparent pour ton logiciel de montage.",
       "accent": "#fcbbdd",
       "usageDir": [
         "hush-studio",
@@ -72,10 +72,10 @@
       "icon": "../hush-studio/build/icon.png",
       "banner": null,
       "notes": [
-        "Les avatars ne sont plus tous collés au milieu de la scène",
-        "Photos de profil Craig : importe le zip « avatars » (ou dépose-le), chaque photo va à la bonne personne",
-        "Photo de profil en GIF : elle ne bouge que quand la personne parle, comme dans Hush",
-        "Linux : ffmpeg et Electron s'installent correctement"
+        "Fond transparent : exporte une vidéo .mov (ProRes 4444) avec seulement les avatars, anneaux et pseudos, à poser sur une autre vidéo dans Premiere Pro ou After Effects",
+        "L'aperçu de la scène s'affiche de nouveau (il restait noir)",
+        "Tous les réglages actuels de Hush : disposition Plongée, couleurs d'anneau (Profil, Ambilight, Dégradé 2 couleurs), contour, ombre, vieille télé, polices et position des pseudos, flou du fond",
+        "Pour chaque personne : micro coupé, casque coupé, badges caméra et LIVE"
       ],
       "artifacts": {
         "win32-x64": {
