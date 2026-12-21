@@ -324,7 +324,7 @@ async function runTest() {
       for (const [i, y] of [[2, 900], [3, 1800], [4, 2700]]) { $("#inspector").scrollTop = y; await wait(200); await window.hs.test.shot("style" + i); }
       select("person", P.people[0].id); await wait(300); $("#inspector").scrollTop = 9999; await wait(200); await window.hs.test.shot("person2");
     }
-    if (info.exportOut) { pause(); const f = await runExport(info.at, info.at + info.exportLen, info.exportOut, true); console.log("EXPORT " + f); }
+    if (info.exportOut) { pause(); const f = await runExport(info.at, info.at + info.exportLen, info.exportOut, true, /\.mov$/i.test(info.exportOut)); console.log("EXPORT " + f); }
   } catch (e) { console.error(e); }
   window.hs.test.quit();
 }

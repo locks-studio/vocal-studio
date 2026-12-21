@@ -16,12 +16,12 @@ fabrication (`extraResources`). Toute amélioration visuelle de Hush arrive donc
 - `src/audio.js` : ffmpeg mesure le volume toutes les 20 ms, avec la même échelle que le bot 1999 (-55 dB → 0, -10 dB → 1).
 - `src/fake-studio.js` : le faux « Discord » que la page de Hush attend ; le vocal vient de la timeline.
 - `src/export-preload.js` : l'horloge maîtrisée de l'export (temps, animations CSS et hasard avancent image par image).
-- `src/export.js` : mélange du son puis rendu des images dans une fenêtre invisible, envoyées à ffmpeg (H.264 + AAC).
+- `src/export.js` : mélange du son puis rendu des images dans une fenêtre invisible, envoyées à ffmpeg (H.264 + AAC, ou ProRes 4444 avec transparence si « Fond transparent »).
 - `renderer/` : l'éditeur (timeline, panneau, aperçu, export).
 
 ## Tester sans cliquer
     HS_TEST_SHOT=capture.png HS_TEST_IMPORT=craig.zip HS_TEST_AT=600 HS_TEST_EXPORT=essai.mp4 HS_TEST_EXPORT_LEN=5 npx electron .
-Importe, vérifie les gestes de montage (journal `capture.log`), prend des captures, exporte 5 s, puis quitte.
+Importe, vérifie les gestes de montage (journal `capture.log`), prend des captures, exporte 5 s, puis quitte. Avec `HS_TEST_EXPORT=essai.mov`, l'export se fait avec le fond transparent.
 `HS_TEST_DATA=dossier` isole les données de test. `HS_TEST_STYLE='{"look":{"layout":"plunge"},"person":{"video":true}}'` applique un style à la 1re scène (capture `-style`).
 
 ## Fabriquer

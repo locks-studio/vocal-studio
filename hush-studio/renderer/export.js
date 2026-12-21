@@ -26,9 +26,22 @@ window.startExport = function () {
   pause();
   const total = duration();
   let mode = "all";
+  let clear = false; // Fond transparent : seulement les avatars, anneaux et pseudos (vidéo .mov à poser par-dessus une autre)
   const from = h("input", { type: "text", value: fmt(Math.min(now(), Math.max(0, total - 1)), false), style: "width:90px" });
   const to = h("input", { type: "text", value: fmt(Math.min(total, now() + 60), false), style: "width:90px" });
   const est = h("p", { class: "note" });
+  const fmtLine = h("p", {});
+  const updFmt = () => {
+    const size = P.format === "9:16" ? "vertical 1080 × 1920" : "1920 × 1080";
+    fmtLine.textContent = clear
+      ? `MOV ProRes 4444 avec transparence ${size} · 60 images par seconde · son mélangé de toutes les pistes. Pose-la par-dessus une autre vidéo dans Premiere Pro ou After Effects.`
+      : `MP4 ${size} · 60 images par seconde · son mélangé de toutes les pistes.`;
+  };
+  const bgBox = h("div", { style: "margin-top:12px" });
+  const drawBg = () => {
+    bgBox.textContent = "";
+    bgBox.append(seg([["bg", "Avec le fond"], ["clear", "Fond transparent"]], clear ? "clear" : "bg", (v) => { clear = v === "clear"; drawBg(); updFmt(); }, "seg"));
+  };
   const updEst = () => {
     const [rs, re] = range();
     const secs = Math.max(0, re - rs);
@@ -43,26 +56,26 @@ window.startExport = function () {
     if (mode === "part") segBox.append(h("div", { class: "row", style: "margin-top:10px;justify-content:flex-start" }, "De", from, "à", to));
   };
   from.oninput = to.oninput = updEst;
-  drawSeg(); updEst();
+  drawSeg(); updEst(); drawBg(); updFmt();
   const close = modal((card) => {
     card.append(h("h2", {}, "Exporter la vidéo"),
-      h("p", {}, `MP4 ${P.format === "9:16" ? "vertical 1080 × 1920" : "1920 × 1080"} · 60 images par seconde · son mélangé de toutes les pistes.`),
-      segBox, est,
+      fmtLine,
+      segBox, bgBox, est,
       h("p", { class: "note" }, "La vidéo est calculée image par image : elle sera parfaitement fluide même si ton PC rame. Tu peux continuer à utiliser ton PC pendant ce temps."),
       h("div", { class: "row" },
         h("button", { class: "ghost", onclick: () => close() }, "Annuler"),
         h("button", { class: "cta", onclick: async () => {
           const [rs, re] = range();
           if (!(re - rs > 0.2)) return toast("La partie à exporter est trop courte");
-          const out = await window.hs.exp.pick(P.name);
+          const out = await window.hs.exp.pick(P.name, clear);
           if (!out) return;
           close();
-          runExport(rs, re, out);
+          runExport(rs, re, out, false, clear);
         } }, "Exporter")));
   });
 };
 
-async function runExport(rs, re, out, quiet = false) {
+async function runExport(rs, re, out, quiet = false, clear = false) {
   let cancelled = false;
   let bar, txt;
   const close = modal((card) => {
@@ -76,7 +89,7 @@ async function runExport(rs, re, out, quiet = false) {
   const t0 = performance.now();
   try {
     await prepareStills();
-    await window.hs.exp.begin({ W, H, fps: FPS, out, clips: audioPlan(rs, re), length: re - rs });
+    await window.hs.exp.begin({ W, H, fps: FPS, out, clips: audioPlan(rs, re), length: re - rs, clear });
     txt.textContent = "Mise en place de la scène…";
     let lastLook = "";
     const lookAt = (t) => {

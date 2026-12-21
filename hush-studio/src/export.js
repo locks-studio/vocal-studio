@@ -1,6 +1,8 @@
 // Export vidéo : 1) ffmpeg mélange le son de tous les blocs (à l'échantillon près) ;
 // 2) une fenêtre invisible affiche la scène Hush à la taille de la vidéo, image après image sur une horloge
 // maîtrisée (export-preload.js) ; chaque image part dans ffmpeg, qui fabrique le MP4 (H.264 + AAC).
+// Fond transparent : comme l'overlay de Hush (classe mini-clear), il ne reste que les avatars, anneaux et pseudos ;
+// la vidéo sort en ProRes 4444 (.mov) avec sa couche alpha, lue par Premiere Pro, After Effects, DaVinci et Final Cut.
 const { BrowserWindow, ipcMain, dialog, app, shell, screen } = require("electron");
 const { spawn } = require("child_process");
 const path = require("path");
@@ -14,6 +16,12 @@ const SCENE_CSS = `
 .mini-bar,.mini-grip,.screen-view,.share-pick,.onboard,#onboard,.chat,.chat-wrap,.set-search,.user-menu,.umenu{display:none!important}
 .app{grid-template-rows:1fr!important;border-radius:0!important}
 .stage{margin-bottom:0!important}
+`;
+
+// En plus du mode « overlay transparent » de Hush : aucun calque de fond, aucun fondu
+const CLEAR_CSS = `
+html,body,.app,.main,.stage{background:transparent!important}
+#bg,.bg-media,.bg-tilt,.bg-snow,.bg-grain,.bg-fade,.home-fx{display:none!important}
 `;
 
 let job = null;
@@ -52,11 +60,11 @@ async function mixAudio(clips, length, out, tmpDir) {
 // La fenêtre invisible dessine en pixels réels de l'écran : avec une mise à l'échelle Windows (125 %, 150 %…),
 // on la rend plus petite et on dézoome la page d'autant. Hush voit bien une page de 1920 px de large,
 // et chaque image sort directement en 1920 × 1080, sans redimensionnement (sinon l'export est 3 fois plus lent).
-function sceneWindow(W, H, sceneUrl) {
+function sceneWindow(W, H, sceneUrl, clear) {
   const k = screen.getPrimaryDisplay().scaleFactor || 1;
   const w = new BrowserWindow({
     width: Math.round(W / k), height: Math.round(H / k), useContentSize: true, show: false, frame: false, paintWhenInitiallyHidden: true,
-    backgroundColor: "#000000", enableLargerThanScreen: true,
+    transparent: !!clear, backgroundColor: clear ? "#00000000" : "#000000", enableLargerThanScreen: true,
     webPreferences: {
       offscreen: true, preload: path.join(__dirname, "export-preload.js"), contextIsolation: false, sandbox: false,
       nodeIntegration: false, partition: "persist:scene", backgroundThrottling: false, zoomFactor: 1 / k,
@@ -68,6 +76,10 @@ function sceneWindow(W, H, sceneUrl) {
     w.webContents.once("dom-ready", async () => {
       try {
         await w.webContents.insertCSS(SCENE_CSS);
+        if (clear) {
+          await w.webContents.insertCSS(CLEAR_CSS);
+          await w.webContents.executeJavaScript("document.body.classList.add('mini-clear'); true");
+        }
         w.setContentSize(Math.round(W / k), Math.round(H / k));
         w.webContents.setZoomFactor(1 / k);
         await w.webContents.executeJavaScript("window.__hsReady()");
@@ -91,11 +103,12 @@ function grab(w) {
 }
 
 function setup(getWin, sceneDir) {
-  ipcMain.handle("export:pick", async (_e, name) => {
+  ipcMain.handle("export:pick", async (_e, name, clear) => {
+    const ext = clear ? "mov" : "mp4";
     const r = await dialog.showSaveDialog(getWin(), {
       title: "Exporter la vidéo",
-      defaultPath: path.join(app.getPath("videos"), (name || "Hush Studio").replace(/[\\/:*?"<>|]+/g, "_") + ".mp4"),
-      filters: [{ name: "Vidéo MP4", extensions: ["mp4"] }],
+      defaultPath: path.join(app.getPath("videos"), (name || "Hush Studio").replace(/[\\/:*?"<>|]+/g, "_") + "." + ext),
+      filters: [clear ? { name: "Vidéo transparente ProRes 4444 (MOV)", extensions: ["mov"] } : { name: "Vidéo MP4", extensions: ["mp4"] }],
     });
     return r.canceled ? null : r.filePath;
   });
@@ -108,13 +121,18 @@ function setup(getWin, sceneDir) {
       const audio = path.join(tmpDir, "son.m4a");
       await mixAudio(o.clips, o.length, audio, tmpDir);
       if (job.cancelled) throw new Error("annulé");
-      job.win = await sceneWindow(o.W, o.H, pathToFileURL(path.join(sceneDir, "index.html")).href);
+      job.win = await sceneWindow(o.W, o.H, pathToFileURL(path.join(sceneDir, "index.html")).href, o.clear);
+      // Transparent : ProRes 4444 avec alpha. Chromium donne des pixels « prémultipliés » : on les remet
+      // en alpha droit, sinon les lueurs des anneaux paraîtraient sombres une fois posées sur une autre vidéo.
+      const video = o.clear
+        ? ["-vf", "unpremultiply=inplace=1", "-c:v", "prores_ks", "-profile:v", "4444", "-pix_fmt", "yuva444p10le", "-vendor", "apl0", "-alpha_bits", "16"]
+        : ["-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-pix_fmt", "yuv420p"];
       const enc = spawn(ffmpegPath(), [
         "-hide_banner", "-nostdin", "-y",
         "-f", "rawvideo", "-pix_fmt", "bgra", "-s", `${o.W}x${o.H}`, "-r", String(o.fps), "-i", "-",
         "-i", audio,
         "-map", "0:v", "-map", "1:a",
-        "-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-pix_fmt", "yuv420p",
+        ...video,
         "-c:a", "copy", "-movflags", "+faststart", o.out,
       ], { windowsHide: true });
       let err = "";
