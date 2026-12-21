@@ -72,10 +72,8 @@
       "icon": "../hush-studio/build/icon.png",
       "banner": null,
       "notes": [
-        "Fond transparent : exporte une vidéo .mov (ProRes 4444) avec seulement les avatars, anneaux et pseudos, à poser sur une autre vidéo dans Premiere Pro ou After Effects",
-        "L'aperçu de la scène s'affiche de nouveau (il restait noir)",
-        "Tous les réglages actuels de Hush : disposition Plongée, couleurs d'anneau (Profil, Ambilight, Dégradé 2 couleurs), contour, ombre, vieille télé, polices et position des pseudos, flou du fond",
-        "Pour chaque personne : micro coupé, casque coupé, badges caméra et LIVE"
+        "Importe une vidéo (MP4, MOV, MKV…) : le son est extrait en MP3 et devient une piste, comme un fichier audio",
+        "Rappel 0.2.0 : fond transparent, tous les réglages de Hush, aperçu réparé"
       ],
       "artifacts": {
         "win32-x64": {

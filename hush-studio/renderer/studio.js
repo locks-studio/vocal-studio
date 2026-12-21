@@ -52,6 +52,7 @@ async function analyzeAll(files) {
 /* — Import — */
 async function importPaths(paths, targetRow = null) {
   if (!paths.length) return;
+  if (paths.some((f) => /\.(mp4|mov|mkv|avi|m4v|wmv|flv|ts|mts|3gp)$/i.test(f))) toast("Extraction du son de la vidéo en MP3…", 4000);
   const r = await window.hs.importFiles(paths);
   if (r.errors.length) toast(r.errors.join(" · "), 6000);
   if (!r.people.length && !r.files.length) return applyAvatars(r.avatars || [], true);
@@ -315,6 +316,12 @@ async function runTest() {
     await window.hs.test.shot();
     if (P.people[0]) { select("person", P.people[0].id); await wait(400); await window.hs.test.shot("person"); }
     select("scene", P.scenes[0].id); await wait(400); await window.hs.test.shot("scene");
+    if (info.video && P.people[0]) {
+      const n0 = P.clips.length;
+      await importPaths([info.video], P.people[0].id);
+      const c = P.clips[P.clips.length - 1];
+      log(`vidéo : ${n0} → ${P.clips.length} blocs · ${c ? baseName(c.file) + " · " + fmt(c.dur, false) : "aucun"}`);
+    }
     if (info.style) {
       const st = JSON.parse(info.style);
       Object.assign(P.scenes[0].look, st.look || {});
