@@ -35,7 +35,7 @@
       "icon": "../vocal-studio-app/build/icon.png",
       "banner": null,
       "notes": [
-        "Linux : fermer la fenêtre quitte vraiment Hush, overlay compris (l'option « Garder Hush en fond » n'y existe plus)"
+        "Corrigé : les réglages de l'overlay remarchent dans la fenêtre des paramètres (position, taille, affichage, déplacement libre), comme ceux de l’arrière-plan, des curseurs et du bouton Discord"
       ],
       "artifacts": {
         "win32-x64": {
