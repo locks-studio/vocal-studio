@@ -5,6 +5,8 @@ const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
 // Fenêtre des paramètres : même page, sans l'appel ni la musique (comme la mini), mais elle enregistre les réglages
 const SETW = new URLSearchParams(location.search).has("settings");
 const MINI = new URLSearchParams(location.search).has("mini") || SETW;
+// Fenêtre qui affiche les paramètres et doit en câbler les boutons (grande fenêtre ou fenêtre des paramètres)
+const PANEL = !MINI || SETW;
 // Toute erreur de la page va au journal de Hush (et au serveur si la personne a accepté)
 addEventListener("error", (e) => window.studio.report.error({ message: e.message, stack: e.error && e.error.stack }));
 addEventListener("unhandledrejection", (e) => window.studio.report.error({ message: String((e.reason && e.reason.message) || e.reason), stack: e.reason && e.reason.stack }));
@@ -1741,7 +1743,7 @@ function loadFont(f) {
 SWITCHES.forEach((k) => ($("#" + k).onclick = () => { S[k] = !S[k]; apply(); }));
 $("#hideBots").addEventListener("click", () => syncTiles()); // les bots partent (ou reviennent) tout de suite
 // En arrière-plan : réglages gardés par le programme principal (pas dans S : ils servent avant même l'interface)
-if (!MINI && window.studio.bg) {
+if (PANEL && window.studio.bg) {
   const BG = { bgKeep: "keepRunning", bgAuto: "autostart", bgSpeed: "fullSpeed" };
   const showBg = (c) => { for (const [id, k] of Object.entries(BG)) $("#" + id).setAttribute("aria-checked", !!c[k]); };
   window.studio.background.get().then((c) => { showBg(c); $("#bgAutoRow").hidden = !c.canAutostart; $("#bgKeepRow").hidden = $("#bgHint").hidden = !c.canKeep; });
@@ -3080,10 +3082,12 @@ $("#showHidden").onclick = () => { S.hiddenUsers = []; save(); syncTiles(); };
 $("#setMini").onclick = openMini;
 const syncOvBtn = (open) => { $("#homeOverlay").setAttribute("aria-checked", String(!!open)); $("#homeOverlay").querySelector("span").textContent = open ? "Overlay activé" : "Overlay désactivé"; };
 window.studio.win.onMini((open) => { $("#miniBtn").classList.toggle("on", open); $("#setMini").textContent = open ? "Fermer" : "Ouvrir"; syncOvBtn(open); });
+// La fenêtre des paramètres s'ouvre après coup : elle demande si l'overlay est déjà ouvert
+if (SETW) window.studio.win.overlayCanEdit().then((open) => { $("#miniBtn").classList.toggle("on", open); $("#setMini").textContent = open ? "Fermer" : "Ouvrir"; syncOvBtn(open); });
 $("#homeOverlay").onclick = async () => { await openMini(); syncOvBtn($("#miniBtn").classList.contains("on")); };
 $("#homeDiscord").onclick = () => { Sfx.play("toDiscord"); window.studio.win.goDiscord(); };
 // Bouton « Hush » accroché à Discord (Windows) : on/off dans Vidéo et fenêtre
-if (!MINI) window.studio.win.discordBtn().then((c) => {
+if (PANEL) window.studio.win.discordBtn().then((c) => {
   if (!c || !c.supported) return;
   $("#tabDcBtn").hidden = false;
   $("#discordBtn").setAttribute("aria-checked", String(c.on));
@@ -3110,7 +3114,7 @@ syncOvBtn(false);
 
 /* ——— Linux (overlay layer-shell) : déplacer l'overlay à la souris, glisser pour la place, molette pour la taille.
    Le bouton n'apparaît que dans ce mode : rien ne change sous Windows et Mac. ——— */
-if (!MINI) {
+if (PANEL) {
   const setEdit = (on) => {
     $("#ovEdit").querySelector("b").textContent = on ? "Terminé : clique pour fixer l'overlay" : "Déplacement libre";
     $("#ovEdit").classList.toggle("on", on);
@@ -3148,7 +3152,7 @@ const setOv = (k, v) => { S.ov = { ...S.ov, [k]: v }; apply(); };
 let ovSent = "";
 function ovUi() {
   if (window.linuxRuleRefresh) linuxRuleRefresh();
-  if (MINI) return;
+  if (!PANEL) return;
   const o = S.ov;
   for (const [id, k] of Object.entries(OV_SWITCHES)) $("#" + id).setAttribute("aria-checked", !!o[k]);
   for (const [id, k] of Object.entries(OV_SEGS)) $("#" + id).querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", x.dataset.v === o[k]));
@@ -3159,7 +3163,7 @@ function ovUi() {
   const sent = JSON.stringify([o.pos, o.x, o.y, o.w, o.h, o.screen]);
   if (sent !== ovSent) { ovSent = sent; window.studio.win.overlay({ pos: o.pos, x: o.x, y: o.y, w: o.w, h: o.h, screen: o.screen }); }
 }
-if (!MINI) {
+if (PANEL) {
   for (const [id, k] of Object.entries(OV_SWITCHES)) $("#" + id).onclick = () => setOv(k, !S.ov[k]);
   for (const [id, k] of Object.entries(OV_SEGS)) $("#" + id).querySelectorAll("button").forEach((b) => (b.onclick = () => setOv(k, b.dataset.v)));
   for (const [id, [k]] of Object.entries(OV_RANGES)) $("#" + id).oninput = (e) => setOv(k, +e.target.value);
@@ -3461,7 +3465,7 @@ function renderCursors() {
     else b.onclick = () => { S.cursor = v; apply(); };
   });
 }
-if (!MINI) {
+if (PANEL) {
   $("#cursorColor").oninput = (e) => { S.cursorColor = e.target.value; S.cursor = "arrow"; apply(); };
   $("#cursorSize").oninput = (e) => { S.cursorSize = +e.target.value; apply(); };
   $("#cursorName").oninput = (e) => { const c = myCursor(); if (!c) return; c.name = e.target.value.slice(0, 24) || "Curseur"; renderCursors(); save(); };
