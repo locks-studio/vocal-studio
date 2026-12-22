@@ -240,6 +240,10 @@ function withGuildAv(s) {
 function send(channel, payload) {
   for (const w of [win, mini]) if (w && !w.isDestroyed()) w.webContents.send(channel, payload);
 }
+// L'état de l'overlay va aussi à la fenêtre des paramètres (bouton Ouvrir/Fermer, déplacement libre)
+function sendUi(channel, payload) {
+  for (const w of [win, mini, settingsWin]) if (w && !w.isDestroyed()) w.webContents.send(channel, payload);
+}
 
 // ——— Overlay (mini-fenêtre) : comme celui de Discord, au premier plan mais la souris passe à travers.
 // Il ne prend jamais le clavier ni la souris au jeu ; sa place se règle dans Paramètres › Overlay.
@@ -308,7 +312,7 @@ function miniEdit(on) {
     const place = { pos: "tl", x: Math.max(0, c.x - d.bounds.x), y: Math.max(0, c.y - d.bounds.y), w: c.width, h: c.height, screen: i };
     ovCfg = { ...ovCfg, ...place };
     sendMain("overlay:moved", place);
-    sendMain("overlay:edit", false);
+    sendUi("overlay:edit", false);
     placeMini();
   }
   return on;
@@ -330,7 +334,7 @@ ipcMain.handle("overlay:screens", () => {
 function userToggleMini() {
   const open = toggleMini();
   data.overlayOpen = open; persist();
-  send("win:mini", open);
+  sendUi("win:mini", open);
   refreshTray();
   return open;
 }
@@ -370,7 +374,7 @@ function toggleMini() {
     mini.setAlwaysOnTop(true, "screen-saver");
     mini.moveTop();
   }, 1000) : null;
-  mini.on("closed", () => { clearInterval(keepTop); mini = null; miniEditing = false; niriSticky.stop(); send("win:mini", false); sendMain("overlay:edit", false); });
+  mini.on("closed", () => { clearInterval(keepTop); mini = null; miniEditing = false; niriSticky.stop(); sendUi("win:mini", false); sendUi("overlay:edit", false); });
   niriSticky.start();
   return true;
 }
@@ -388,7 +392,7 @@ function openLayerMini() {
   // Le programme s'arrête (fermé par le bureau, plantage) : on ferme l'overlay pour que le bouton reste juste.
   // En mode « Déplacer », il renvoie la place choisie à la souris : la grande fenêtre l'enregistre dans les réglages.
   ov.start(() => { if (layerOv === ov && mini && !mini.isDestroyed()) mini.close(); }, (m) => {
-    if (m.edit === false) return sendMain("overlay:edit", false);
+    if (m.edit === false) return sendUi("overlay:edit", false);
     // Glissé vers un autre écran : on retrouve son numéro dans la liste des écrans de Hush
     const all = screen.getAllDisplays();
     const i = m.screen ? all.findIndex((d) => d.bounds.x === m.screen.x && d.bounds.y === m.screen.y) : -1;
@@ -402,7 +406,7 @@ function openLayerMini() {
   mini.loadFile(path.join(__dirname, "..", "renderer", "index.html"), { query: { mini: "1" } });
   mini.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
   mini.webContents.on("will-navigate", (e) => e.preventDefault());
-  mini.on("closed", () => { mini = null; if (layerOv === ov) layerOv = null; ov.stop(); send("win:mini", false); });
+  mini.on("closed", () => { mini = null; if (layerOv === ov) layerOv = null; ov.stop(); sendUi("win:mini", false); });
   placeMini();
 }
 // Fenêtre qui a envoyé la demande (principale ou mini)
@@ -731,7 +735,7 @@ app.whenReady().then(() => {
     setFrac: (f) => { data.dcBtnFrac = f; clearTimeout(discordBtn.saveT); discordBtn.saveT = setTimeout(persist, 800); },
   });
   if (data.discordBtn !== false) discordBtn.start();
-  if (data.overlayOpen !== false) win.webContents.once("did-finish-load", () => { if (!(mini && !mini.isDestroyed())) { toggleMini(); send("win:mini", true); refreshTray(); } });
+  if (data.overlayOpen !== false) win.webContents.once("did-finish-load", () => { if (!(mini && !mini.isDestroyed())) { toggleMini(); sendUi("win:mini", true); refreshTray(); } });
 });
 app.on("window-all-closed", () => {
   // Fenêtre fermée mais Hush gardé en fond : on ne quitte pas (la fenêtre est seulement cachée)
