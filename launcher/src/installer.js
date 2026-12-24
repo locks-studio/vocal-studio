@@ -108,9 +108,9 @@ class Installer {
   async install(app, onStep) {
     if (this.busy.has(app.id)) throw new Error("Déjà en cours.");
     // Electron voit les fichiers .asar comme des dossiers : pendant qu'on copie / supprime les logiciels, on le lui interdit
-    process.noAsar = true;
     const file = Installer.pick(app);
     if (!file) throw new Error(`${app.name} n'est pas encore disponible pour ce système (${PLATFORM}).`);
+    process.noAsar = true;
     const signal = {};
     this.busy.set(app.id, signal);
     fs.mkdirSync(this.tmpDir, { recursive: true });
@@ -158,7 +158,7 @@ class Installer {
       if (process.platform === "darwin") await new Promise((r) => { const c = spawn("xattr", ["-dr", "com.apple.quarantine", target], { stdio: "ignore" }); c.on("exit", r); c.on("error", r); });
       // 4. On garde seulement la nouvelle version
       const old = this.state[app.id];
-      this.state[app.id] = { version: app.version, dir: target, exec, installedAt: Date.now() };
+      this.state[app.id] = { name: app.name, version: app.version, dir: target, exec, installedAt: Date.now() };
       this.save();
       // L'ancienne version tourne encore ? Elle sera effacée au prochain lancement du launcher
       if (old && old.dir !== target) { try { fs.rmSync(old.dir, { recursive: true, force: true }); } catch {} }
@@ -167,10 +167,12 @@ class Installer {
     } catch (e) {
       throw new Error(friendly(e, app.name));
     } finally {
-      process.noAsar = false;
       this.busy.delete(app.id);
-      fs.rmSync(archive, { force: true });
-      fs.rmSync(staging, { recursive: true, force: true });
+      // Nettoyage AVANT de rendre les .asar à Electron : sinon il ouvre resources/app.asar du dossier temporaire
+      // comme une archive, le garde ouvert, et plus rien ne peut être réparé ni désinstallé tant que le launcher tourne
+      try { fs.rmSync(archive, { force: true }); } catch {}
+      try { fs.rmSync(staging, { recursive: true, force: true }); } catch {}
+      process.noAsar = false;
     }
   }
 
@@ -181,6 +183,7 @@ class Installer {
     if (!s) return;
     process.noAsar = true;
     try { fs.rmSync(path.join(this.appsDir, id), { recursive: true, force: true }); }
+    catch (e) { throw new Error(friendly(e, s.name || id)); } // il reste dans la liste : on pourra réessayer
     finally { process.noAsar = false; }
     delete this.state[id];
     this.save();
