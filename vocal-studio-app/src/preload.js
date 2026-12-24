@@ -140,6 +140,7 @@ contextBridge.exposeInMainWorld("studio", {
     onMini: (fn) => ipcRenderer.on("win:mini", (_e, open) => fn(open)),
     onSfx: (fn) => ipcRenderer.on("sfx", (_e, name) => fn(name)),
     overlay: (cfg) => ipcRenderer.invoke("overlay:set", cfg),
+    overlayNeed: (w, h) => ipcRenderer.invoke("overlay:need", w, h),
     screens: () => ipcRenderer.invoke("overlay:screens"),
     overlayCanEdit: () => ipcRenderer.invoke("overlay:canEdit"),
     overlayEdit: (on) => ipcRenderer.invoke("overlay:edit", on),

@@ -28,7 +28,7 @@ const SHAPES = {
 const DEFAULTS = { skin: "nuit", layout: "strip", shape: "round", bg: "pinkspace", glow: 25, speed: 1, accent: null, names: true, cards: true, hideMuted: false, panel: true, demo: false, players: 99,
   ring: "solid", pixel: false, camera: true, bgImage: null, bgColor: "#fcbbdd", bgColor2: "#9b7bff", bgZoom: 1, ringColor2: "#7c6cff", musicOn: true, lyricsOn: false, lyricsFx: "relief", lyricsSize: "1", lyricsEnergy: "1", lyricsColor: "accent", lyricsMixOff: [], lyricsPush: false, lyricsMode: "dynamic", lyricsWords: "5", lyricsSync: "0", lyricsShake: false, musicSource: "pc", volume: 0.8, playerColor: "accent", playerBg: "gradient", playerStyle: "card", zoom: 0.55, tab: "general", chanNames: {}, playerW: null, playerPos: null, autoHide: true, font: "Chomsky", showMe: false, ringColor: null, ringFrom: "origin", voiceMin: 0.4, avShadow: false, bgBlur: 0, blurType: "gaussian", musicTitle: "MADARA-OST", musicCover: null, userPresets: [], notes: {}, userGain: {}, userVol: {}, localMuted: {}, hiddenUsers: [], avBase: [], clipAudio: true, namePos: "top", nameSize: 1, freePos: {}, squash: true, history: [], nameMask: "none", glitch: "off", glitchAmt: 0.5, glitchVoice: true, joinAnim: "pop", avOutline: false, avOutlineAuto: false, nameHover: true, vertNameTop: false, glitchStyle: "rgb", perf: "auto", chanStats: {}, favChans: [], homeSide: "top", homeBg: 1, homeVeilMode: "fade", bgFade: 0, uiDa: "home", nameFit: false, sbGuests: 7, nameShift: 0, friendColors: {}, camView: "tile", camDevice: "", clipLen: "30", clipSource: "screen", replayAuto: false, reports: false, onboarded: false, adminView: true, avAnim: "db", menuFixed: true, fxTv: false, homeTv: true, hideBots: false, camRound: false, streamPos: "top", avOutlineColor: "black", avOutlineCustom: "#ff4fa3", cursor: "system", cursorColor: "#ffffff", cursorSize: 24, cursorImg: null, myCursors: [], richPresence: true, sfx: true, sfxVol: 0.7, bgFit: "cover", bgPanX: 0.5, bgPanY: 0.5, bgSound: false, bgVol: 0.5,
   // Overlay en jeu : emplacement (coin + décalage, en pixels), taille, écran, et ce qu'il affiche
-  ov: { pos: "tl", x: 24, y: 24, w: 280, h: 420, screen: 0, layout: "column", ring: "same", names: true, anim: true, onlyTalk: false, hideMuted: false, opacity: 1 } };
+  ov: { pos: "tl", x: 24, y: 24, w: 280, h: 420, size: 0, screen: 0, layout: "column", ring: "same", names: true, anim: true, onlyTalk: false, hideMuted: false, opacity: 1 } };
 // Anciennes valeurs par défaut : un réglage jamais touché passe une fois aux nouvelles valeurs de base
 const OLD_DEFAULTS = { players: 7, zoom: 1, ring: "aura", glow: 70, voiceMin: 0.15, avShadow: true, showMe: true, playerBg: "mosaic" };
 let S = { ...DEFAULTS };
@@ -38,6 +38,7 @@ try {
   S = { ...DEFAULTS, ...stored };
   if (!("ringFrom" in stored) && stored.ringColor) S.ringFrom = "custom";
 } catch {}
+const ovClamp = (v) => Math.round(Math.max(24, Math.min(200, +v || 64))); // taille des avatars de l'overlay, en pixels
 // Chaque profil a ses propres listes (jamais partagées avec les valeurs par défaut)
 function normS() {
   for (const k of ["notes", "userGain", "userVol", "localMuted", "chanNames", "freePos", "chanStats"]) S[k] = { ...(S[k] || {}) };
@@ -46,6 +47,8 @@ function normS() {
   S.userPresets = [...(S.userPresets || [])];
   S.history = [...(S.history || [])];
   S.ov = { ...DEFAULTS.ov, ...(S.ov || {}) };
+  // Avant, la taille des avatars dépendait du cadre et du nombre de personnes : on reprend celle qu'on avait à cinq
+  if (!(S.ov.size > 0)) S.ov.size = ovClamp(S.ov.layout === "strip" ? Math.min(S.ov.h * 0.5, S.ov.w * 0.15) : Math.min(S.ov.w * 0.32, S.ov.h / 6.2));
   if (!S.defaults2) { for (const k in OLD_DEFAULTS) if (S[k] === OLD_DEFAULTS[k]) S[k] = DEFAULTS[k]; S.defaults2 = true; }
   // L'ancien interrupteur « s'aplatit en rythme » devient le choix d'animation
   if (!S.avAnimMig) { if (S.squash === false) S.avAnim = "off"; S.avAnimMig = true; }
@@ -89,12 +92,44 @@ S.panel = SETW; // jamais ouverts au démarrage de la grande fenêtre
 // Le « volume dans Hush » réglé au clic droit multiplie la voix mesurée par le bot.
 const lvlOf = (m) => (typeof m.level === "number" ? Math.min(1, m.level * (S.userGain[m.id] ?? 1)) : m.level);
 const heard = (m) => !!(m && m.speaking && !(typeof m.level === "number" && lvlOf(m) < S.voiceMin));
+/* Réglages partagés entre la grande fenêtre et celle des paramètres (localStorage).
+   Chaque fenêtre n'écrit que ce qu'ELLE a changé, et n'écrit jamais en réponse à l'autre : sinon, dès que l'une a
+   un peu de retard, elles se renvoient leurs anciennes valeurs sans fin (réglages qui sautent tout seuls). */
+const pack = (v) => (v && typeof v === "object" ? JSON.stringify(v) : v);
+let shared = {}; // dernière valeur connue de chaque réglage partagé
+const readStore = () => { try { return JSON.parse(localStorage.getItem("vocal-studio") || "{}"); } catch { return {}; } };
+for (const [k, v] of Object.entries(readStore())) shared[k] = pack(v);
+let receiving = false, saveTimer = 0;
 const save = () => {
-  if (MINI && !SETW) return; // la mini-fenêtre lit les réglages, elle ne les écrit pas
-  // panel jamais enregistré à true : sinon les deux fenêtres se renverraient la valeur sans fin
-  try { localStorage.setItem("vocal-studio", JSON.stringify({ ...S, panel: false })); }
-  catch { console.warn("Réglages non enregistrés (image trop lourde ?)"); }
+  if ((MINI && !SETW) || receiving) return; // la mini-fenêtre lit les réglages, elle ne les écrit pas
+  if (!saveTimer) saveTimer = setTimeout(flushSave, 50); // un curseur qu'on glisse : une écriture toutes les 50 ms
 };
+function flushSave() {
+  if (!saveTimer) return;
+  clearTimeout(saveTimer); saveTimer = 0;
+  const mine = Object.keys(S).filter((k) => k !== "panel" && pack(S[k]) !== shared[k]);
+  const gone = Object.keys(shared).filter((k) => k !== "panel" && !(k in S));
+  if (!mine.length && !gone.length) return;
+  const out = readStore();
+  for (const k of mine) out[k] = S[k];
+  for (const k of gone) delete out[k];
+  out.panel = false; // jamais enregistré à true
+  try { localStorage.setItem("vocal-studio", JSON.stringify(out)); }
+  catch { console.warn("Réglages non enregistrés (image trop lourde ?)"); return; }
+  for (const k of mine) shared[k] = pack(S[k]);
+  for (const k of gone) delete shared[k];
+}
+addEventListener("pagehide", flushSave);
+// Réglages reçus de l'autre fenêtre : on les prend, sauf ceux qu'on est justement en train de changer ici
+function receiveSettings(inc) {
+  for (const k of new Set([...Object.keys(inc), ...Object.keys(shared)])) {
+    if (k === "panel") continue;
+    const mineToo = saveTimer && pack(S[k]) !== shared[k];
+    const v = k in inc ? pack(inc[k]) : undefined;
+    if (!mineToo && v !== pack(S[k])) { if (k in inc) S[k] = inc[k]; else if (k in DEFAULTS) S[k] = DEFAULTS[k]; else delete S[k]; }
+    if (k in inc) shared[k] = v; else delete shared[k];
+  }
+}
 
 /* ——— État de l'appel (vient de Discord, ou de la démo) ——— */
 let state = { status: "idle", error: null, me: null, channel: null, members: [], settings: { mute: false, deaf: false } };
@@ -945,6 +980,7 @@ function layout() {
     const vt = Math.round(Math.max(22, Math.min((H - 8) / (n * 1.22), W * 0.32, 150) * Math.min(1, S.zoom)));
     stage.style.setProperty("--vt", vt + "px");
   }
+  if (MINI && !SETW) ovLayout();
   if (L === "stream") placeStream();
   if (L !== "orbit" || !list.length) return;
   const w = stage.clientWidth, h = stage.clientHeight;
@@ -962,6 +998,23 @@ function layout() {
     e.style.left = cx + rx * Math.cos(a) - tw / 2 + "px";
     e.style.top = cy + ry * Math.sin(a) - th / 2 + "px";
   });
+}
+/* Overlay : la taille des avatars est celle choisie dans les paramètres, quel que soit le nombre de personnes.
+   C'est le cadre (invisible) qui s'agrandit ou rétrécit, depuis le coin de l'écran choisi. */
+let ovEditW = 0, ovNeed = "";
+function ovLayout() {
+  const col = L === "column";
+  const n = Math.max(1, [...tiles.values()].filter((x) => !(S.hideMuted && x.el.classList.contains("muted") && !x.el.classList.contains("me"))).length);
+  // Pendant « Déplacer », la molette change le cadre : les avatars suivent
+  let c = S.ov.size * (ovEditW ? stage.clientWidth / ovEditW : 1);
+  // Seule limite : l'écran lui-même (sinon des gens seraient invisibles)
+  c = Math.max(16, Math.min(c, col ? (screen.height - 60) / (n * 1.22) : (screen.width - 60) / (n * 1.26 + 0.7)));
+  stage.style.setProperty(col ? "--vt" : "--ctile", Math.round(c) + "px");
+  if (ovEditW) return;
+  const w = col ? 46 + c * 1.3 + (S.names ? Math.max(150, c * 3) : 0) : 24 + c * (n * 1.26 + 0.7);
+  const h = col ? 26 + n * c * 1.22 : 26 + c * (S.names ? 1.9 : 1.4);
+  const need = Math.ceil(w) + "x" + Math.ceil(h);
+  if (need !== ovNeed) { ovNeed = need; window.studio.win.overlayNeed(Math.ceil(w), Math.ceil(h)); }
 }
 new ResizeObserver(() => layout()).observe(stage);
 
@@ -2543,9 +2596,9 @@ function strip(t) {
   const loudest = talking.length ? [...talking].sort((a, b) => list[b].lvl - list[a].lvl)[0] : fi;
   const aim = lockI >= 0 ? lockI : !cam ? (list.length - 1) / 2 : group ? (Math.min(...group) + Math.max(...group)) / 2 : talking.length ? loudest : fi;
   const vert = !!S.vertical;
-  const k = cam ? 1 : Math.min(1, ((vert ? stage.clientHeight : stage.clientWidth) * 0.94) / (list.length * c * (vert ? 1.5 : 1.26)));
+  const k = cam || MINI ? 1 : Math.min(1, ((vert ? stage.clientHeight : stage.clientWidth) * 0.94) / (list.length * c * (vert ? 1.5 : 1.26)));
 
-  if (stripX === null) { stripX = aim; stripV = 0; }
+  if (stripX === null || MINI) { stripX = aim; stripV = 0; } // overlay : chacun à sa place tout de suite
   if (viewFree() && view.x !== null) { stripX = view.x; stripV = 0; }
   else {
     // Ressort amorti : rapide au départ, arrive en douceur, sans dépasser la cible
@@ -3062,7 +3115,10 @@ function setupMini() {
   document.documentElement.style.setProperty("--mpad", pad + "px");
   // Mode « Déplacer » : glisser pour la place, molette pour la taille, Échap / clic droit / Terminé pour finir
   const editing = () => document.body.classList.contains("mini-editing");
-  window.studio.win.onMiniEdit((on) => { document.body.classList.toggle("mini-editing", on); $("#miniEdit").hidden = !on; });
+  window.studio.win.onMiniEdit((on) => {
+    if (on) ovEditW = stage.clientWidth;
+    else if (ovEditW) { S.ov.size = ovClamp(S.ov.size * stage.clientWidth / ovEditW); ovEditW = 0; layout(); }
+    document.body.classList.toggle("mini-editing", on); $("#miniEdit").hidden = !on; });
   $("#miniEditDone").addEventListener("pointerdown", (e) => e.stopPropagation());
   $("#miniEditDone").onclick = () => window.studio.win.overlayDone();
   addEventListener("keydown", (e) => { if (e.key === "Escape" && editing()) window.studio.win.overlayDone(); });
@@ -3137,9 +3193,9 @@ if (PANEL) {
   window.studio.win.onMini(showEdit);
   new MutationObserver(() => showEdit($("#miniBtn").classList.contains("on"))).observe($("#miniBtn"), { attributes: true, attributeFilter: ["class"] });
   window.studio.win.onOverlayEdit(setEdit);
-  // L'overlay a été déplacé ou agrandi à la souris : on garde sa nouvelle place (coin haut gauche + écart)
+  // L'overlay a été déplacé ou agrandi à la souris : on garde sa nouvelle place (coin le plus proche + écart) et sa taille
   window.studio.win.onOverlayMoved((p) => {
-    S.ov = { ...S.ov, pos: p.pos, x: p.x, y: p.y, w: p.w, h: p.h, screen: p.screen ?? S.ov.screen };
+    S.ov = { ...S.ov, pos: p.pos, x: p.x, y: p.y, w: p.w, h: p.h, size: ovClamp(S.ov.size * (p.scale || 1)), screen: p.screen ?? S.ov.screen };
     apply();
   });
 }
@@ -3147,7 +3203,7 @@ if (PANEL) {
 /* ——— Panneau Overlay : emplacement et affichage ——— */
 const OV_SWITCHES = { ovNames: "names", ovAnim: "anim", ovOnlyTalk: "onlyTalk", ovHideMuted: "hideMuted" };
 const OV_SEGS = { ovPos: "pos", ovLayout: "layout", ovRing: "ring" };
-const OV_RANGES = { ovX: ["x", (v) => v + " px"], ovY: ["y", (v) => v + " px"], ovW: ["w", (v) => v + " px"], ovH: ["h", (v) => v + " px"], ovOpacity: ["opacity", (v) => Math.round(v * 100) + " %"] };
+const OV_RANGES = { ovX: ["x", (v) => v + " px"], ovY: ["y", (v) => v + " px"], ovSize: ["size", (v) => v + " px"], ovOpacity: ["opacity", (v) => Math.round(v * 100) + " %"] };
 const setOv = (k, v) => { S.ov = { ...S.ov, [k]: v }; apply(); };
 let ovSent = "";
 function ovUi() {
@@ -3161,6 +3217,7 @@ function ovUi() {
   $("#ovXRow").hidden = o.pos[1] === "c"; $("#ovYRow").hidden = o.pos[0] === "m";
   if ($("#ovScreen").value !== String(o.screen)) $("#ovScreen").value = String(o.screen);
   const sent = JSON.stringify([o.pos, o.x, o.y, o.w, o.h, o.screen]);
+  if (receiving) { ovSent = sent; return; } // l'autre fenêtre l'a déjà envoyé (et peut-être plus récent)
   if (sent !== ovSent) { ovSent = sent; window.studio.win.overlay({ pos: o.pos, x: o.x, y: o.y, w: o.w, h: o.h, screen: o.screen }); }
 }
 if (PANEL) {
@@ -3306,12 +3363,20 @@ if (SETW) document.body.classList.add("setwin");
 // Un réglage change dans l'autre fenêtre (paramètres ↔ grande fenêtre) : on le reprend ici
 if (!MINI || SETW) addEventListener("storage", (e) => {
   if (e.key !== "vocal-studio") return;
-  const wasDemo = S.demo;
-  try { S = { ...DEFAULTS, ...JSON.parse(e.newValue || "{}") }; } catch { return; }
-  normS(); S.panel = SETW;
-  apply(); loadBgImg(); syncTiles();
-  if (!MINI && S.demo !== wasDemo) setDemo(S.demo);
+  if (!incomingT) incomingT = setTimeout(takeIncoming, 40); // plusieurs changements d'affilée : seul le dernier compte
 });
+let incomingT = 0;
+function takeIncoming() {
+  incomingT = 0;
+  const wasDemo = S.demo;
+  receiving = true; // rien de ce qui suit ne doit réécrire les réglages
+  try {
+    receiveSettings(readStore()); // relu maintenant : l'événement peut dater d'avant notre propre écriture
+    normS(); S.panel = SETW;
+    apply(); syncTiles();
+    if (!MINI && S.demo !== wasDemo) setDemo(S.demo);
+  } finally { receiving = false; }
+}
 loadBgImg();
 apply();
 refreshSpotify();
@@ -3480,7 +3545,7 @@ if (PANEL) {
     const id = "c" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
     const before = S.myCursors.slice();
     S.myCursors.push({ id, name, img });
-    try { localStorage.setItem("vocal-studio", JSON.stringify(S)); }
+    try { localStorage.setItem("vocal-studio", JSON.stringify({ ...S, panel: false })); }
     catch { S.myCursors = before; return showToast("Plus de place pour ce curseur : supprime-en un ou prends une image plus légère."); }
     S.cursor = "c:" + id; apply();
     showToast(`Curseur « ${name} » enregistré : clique dessus pour le renommer`);

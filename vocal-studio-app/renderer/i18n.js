@@ -7,7 +7,7 @@ const I18N = (() => {
   const EN = {
     // ——— Général ———
     "Basique": "Basic", "Overlay": "Overlay", "Overlay en jeu": "In-game overlay", "Emplacement": "Position", "Coin de l'écran": "Screen corner",
-    "Écart avec le bord (côté)": "Distance from the side edge", "Écart avec le bord (haut ou bas)": "Distance from the top or bottom edge", "Largeur": "Width", "Hauteur": "Height",
+    "Écart avec le bord (côté)": "Distance from the side edge", "Écart avec le bord (haut ou bas)": "Distance from the top or bottom edge", "Largeur": "Width", "Hauteur": "Height", "Taille des avatars": "Avatar size", "La taille reste la même, qu'il y ait 1 ou 10 personnes dans le vocal.": "The size stays the same, whether there are 1 or 10 people in the call.",
     "Colonne": "Column", "Comme Hush": "Same as Hush", "Animation selon la voix": "Voice-driven animation", "Seulement ceux qui parlent": "Only people talking",
     "Cacher les membres muets": "Hide muted members", "Opacité": "Opacity", "L'avatar bouge": "Avatar movement", "Selon le volume": "With the volume", "En rythme": "In rhythm", "Immobile": "Still",
     "En haut à gauche": "Top left", "En haut au centre": "Top center", "En haut à droite": "Top right", "Au milieu à gauche": "Middle left", "Au centre": "Center", "Au milieu à droite": "Middle right",
