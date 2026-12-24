@@ -16,7 +16,7 @@ async function run(name, dir, port, expr) {
     let page = null;
     for (let i = 0; i < 40 && !page; i++) {
       await wait(500);
-      try { page = (await fetch(`http://127.0.0.1:${port}/json`).then((r) => r.json())).find((t) => t.type === "page" && t.url.includes("index.html")); } catch {}
+      try { page = (await fetch(`http://127.0.0.1:${port}/json`).then((r) => r.json())).find((t) => t.type === "page" && t.url.endsWith("index.html")); } catch {} // la grande fenêtre, pas l'overlay (?mini=1), qui n'a pas de barre de titre
     }
     if (!page) throw new Error(`${name} : la page ne s'ouvre pas`);
     const ws = new WebSocket(page.webSocketDebuggerUrl, { perMessageDeflate: false });
