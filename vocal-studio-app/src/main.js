@@ -249,7 +249,7 @@ function sendUi(channel, payload) {
 // Il ne prend jamais le clavier ni la souris au jeu ; sa place se règle dans Paramètres › Overlay.
 // Créé transparent pour le mode « avatars seuls » (Windows ne permet pas de changer ça après coup).
 let ovCfg = { pos: "tl", x: 24, y: 24, w: 280, h: 420, screen: 0 };
-// Taille du cadre demandée par l'overlay (taille des avatars choisie × nombre de personnes) : voir ovLayout dans app.js
+// Place qu'il faut à l'overlay pour montrer tout le monde (voir ovLayout dans app.js) : le cadre choisi s'étend si besoin
 let ovNeed = null;
 // niri : l'overlay suit tous les bureaux (voir niri.js)
 const { NiriSticky } = require("./niri");
@@ -258,7 +258,7 @@ function ovBounds() {
   const all = screen.getAllDisplays();
   const d = all[ovCfg.screen] || screen.getPrimaryDisplay();
   const a = d.bounds; // tout l'écran : un jeu en plein écran recouvre aussi la barre des tâches
-  const w = Math.round(Math.min(a.width, Math.max(40, (ovNeed || ovCfg).w))), h = Math.round(Math.min(a.height, Math.max(40, (ovNeed || ovCfg).h)));
+  const w = Math.round(Math.min(a.width, Math.max(80, ovCfg.w, ovNeed ? ovNeed.w : 0))), h = Math.round(Math.min(a.height, Math.max(80, ovCfg.h, ovNeed ? ovNeed.h : 0)));
   const [row, col] = [ovCfg.pos[0], ovCfg.pos[1]];
   const fit = (v, lo, hi) => Math.round(Math.max(lo, Math.min(hi, v)));
   const x = col === "l" ? a.x + ovCfg.x : col === "r" ? a.x + a.width - w - ovCfg.x : a.x + (a.width - w) / 2;
@@ -294,13 +294,13 @@ ipcMain.handle("overlay:need", (e, w, h) => {
   if (!miniEditing) placeMini();
 });
 // Place choisie à la souris → coin de l'écran le plus proche + écart : l'overlay grandit vers l'intérieur de l'écran
-// quand des gens arrivent, sans que ceux déjà là bougent. scale : de combien la molette l'a agrandi.
+// si des gens arrivent. La molette agrandit le cadre choisi (Largeur et Hauteur), donc les avatars avec.
 function ovPlace(c, a, i) {
   const right = c.x + c.width / 2 > a.x + a.width / 2, bottom = c.y + c.height / 2 > a.y + a.height / 2;
   const scale = c.width / ovBounds().width;
   ovNeed = { w: c.width, h: c.height };
   return {
-    pos: (bottom ? "b" : "t") + (right ? "r" : "l"), w: c.width, h: c.height, screen: i, scale,
+    pos: (bottom ? "b" : "t") + (right ? "r" : "l"), w: Math.round(ovCfg.w * scale), h: Math.round(ovCfg.h * scale), screen: i,
     x: Math.max(0, right ? a.x + a.width - c.x - c.width : c.x - a.x), y: Math.max(0, bottom ? a.y + a.height - c.y - c.height : c.y - a.y),
   };
 }
@@ -327,9 +327,9 @@ function miniEdit(on) {
     const c = { x: b.x + OV_PAD, y: b.y + OV_PAD, width: b.width - 2 * OV_PAD, height: b.height - 2 * OV_PAD };
     const all = screen.getAllDisplays(), d = screen.getDisplayMatching(c);
     const i = Math.max(0, all.findIndex((x) => x.id === d.id));
-    const { scale, ...place } = ovPlace(c, d.bounds, i);
+    const place = ovPlace(c, d.bounds, i);
     ovCfg = { ...ovCfg, ...place };
-    sendMain("overlay:moved", { ...place, scale });
+    sendMain("overlay:moved", place);
     sendUi("overlay:edit", false);
     placeMini();
   }
@@ -416,10 +416,10 @@ function openLayerMini() {
     const i = m.screen ? all.findIndex((d) => d.bounds.x === m.screen.x && d.bounds.y === m.screen.y) : -1;
     const scr = i >= 0 ? i : ovCfg.screen;
     const a = (all[scr] || screen.getPrimaryDisplay()).bounds;
-    const { scale, ...place } = ovPlace({ x: a.x + m.x, y: a.y + m.y, width: m.w, height: m.h }, a, scr);
+    const place = ovPlace({ x: a.x + m.x, y: a.y + m.y, width: m.w, height: m.h }, a, scr);
     ovCfg = { ...ovCfg, ...place };
     if (mini && !mini.isDestroyed()) mini.setContentSize(m.w, m.h);
-    sendMain("overlay:moved", { ...place, scale });
+    sendMain("overlay:moved", place);
   });
   mini.webContents.setFrameRate(30);
   mini.webContents.on("paint", (_e, _dirty, image) => ov.frame(image));

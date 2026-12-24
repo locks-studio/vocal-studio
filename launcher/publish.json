@@ -35,8 +35,7 @@
       "icon": "../vocal-studio-app/build/icon.png",
       "banner": null,
       "notes": [
-        "Overlay : tu choisis la taille des avatars dans Paramètres › Overlay, et elle ne change plus selon le nombre de personnes dans le vocal",
-        "Corrigé : les réglages ne sautent plus tout seuls quand on les modifie dans la fenêtre des paramètres"
+        "Overlay : Largeur et Hauteur sont de retour dans Paramètres › Overlay, avec en plus un curseur pour l'agrandir ou le rétrécir"
       ],
       "artifacts": {
         "win32-x64": {

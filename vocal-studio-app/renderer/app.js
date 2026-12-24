@@ -28,7 +28,7 @@ const SHAPES = {
 const DEFAULTS = { skin: "nuit", layout: "strip", shape: "round", bg: "pinkspace", glow: 25, speed: 1, accent: null, names: true, cards: true, hideMuted: false, panel: true, demo: false, players: 99,
   ring: "solid", pixel: false, camera: true, bgImage: null, bgColor: "#fcbbdd", bgColor2: "#9b7bff", bgZoom: 1, ringColor2: "#7c6cff", musicOn: true, lyricsOn: false, lyricsFx: "relief", lyricsSize: "1", lyricsEnergy: "1", lyricsColor: "accent", lyricsMixOff: [], lyricsPush: false, lyricsMode: "dynamic", lyricsWords: "5", lyricsSync: "0", lyricsShake: false, musicSource: "pc", volume: 0.8, playerColor: "accent", playerBg: "gradient", playerStyle: "card", zoom: 0.55, tab: "general", chanNames: {}, playerW: null, playerPos: null, autoHide: true, font: "Chomsky", showMe: false, ringColor: null, ringFrom: "origin", voiceMin: 0.4, avShadow: false, bgBlur: 0, blurType: "gaussian", musicTitle: "MADARA-OST", musicCover: null, userPresets: [], notes: {}, userGain: {}, userVol: {}, localMuted: {}, hiddenUsers: [], avBase: [], clipAudio: true, namePos: "top", nameSize: 1, freePos: {}, squash: true, history: [], nameMask: "none", glitch: "off", glitchAmt: 0.5, glitchVoice: true, joinAnim: "pop", avOutline: false, avOutlineAuto: false, nameHover: true, vertNameTop: false, glitchStyle: "rgb", perf: "auto", chanStats: {}, favChans: [], homeSide: "top", homeBg: 1, homeVeilMode: "fade", bgFade: 0, uiDa: "home", nameFit: false, sbGuests: 7, nameShift: 0, friendColors: {}, camView: "tile", camDevice: "", clipLen: "30", clipSource: "screen", replayAuto: false, reports: false, onboarded: false, adminView: true, avAnim: "db", menuFixed: true, fxTv: false, homeTv: true, hideBots: false, camRound: false, streamPos: "top", avOutlineColor: "black", avOutlineCustom: "#ff4fa3", cursor: "system", cursorColor: "#ffffff", cursorSize: 24, cursorImg: null, myCursors: [], richPresence: true, sfx: true, sfxVol: 0.7, bgFit: "cover", bgPanX: 0.5, bgPanY: 0.5, bgSound: false, bgVol: 0.5,
   // Overlay en jeu : emplacement (coin + décalage, en pixels), taille, écran, et ce qu'il affiche
-  ov: { pos: "tl", x: 24, y: 24, w: 280, h: 420, size: 0, screen: 0, layout: "column", ring: "same", names: true, anim: true, onlyTalk: false, hideMuted: false, opacity: 1 } };
+  ov: { pos: "tl", x: 24, y: 24, w: 280, h: 420, zoom: 1, screen: 0, layout: "column", ring: "same", names: true, anim: true, onlyTalk: false, hideMuted: false, opacity: 1 } };
 // Anciennes valeurs par défaut : un réglage jamais touché passe une fois aux nouvelles valeurs de base
 const OLD_DEFAULTS = { players: 7, zoom: 1, ring: "aura", glow: 70, voiceMin: 0.15, avShadow: true, showMe: true, playerBg: "mosaic" };
 let S = { ...DEFAULTS };
@@ -38,7 +38,9 @@ try {
   S = { ...DEFAULTS, ...stored };
   if (!("ringFrom" in stored) && stored.ringColor) S.ringFrom = "custom";
 } catch {}
-const ovClamp = (v) => Math.round(Math.max(24, Math.min(200, +v || 64))); // taille des avatars de l'overlay, en pixels
+// Overlay : taille des avatars d'après le cadre choisi (Largeur × Hauteur), la même pour tous (celle qu'on avait à 2 ou 3 personnes)
+const ovBase = (o) => (o.layout === "strip" ? Math.min(o.h * 0.5, o.w * 0.25, 400) : Math.min(o.w * 0.32, o.h / 2.5, 150));
+const ovZoom = (v) => Math.round(Math.max(0.4, Math.min(3, +v || 1)) * 20) / 20; // « Agrandir ou rétrécir »
 // Chaque profil a ses propres listes (jamais partagées avec les valeurs par défaut)
 function normS() {
   for (const k of ["notes", "userGain", "userVol", "localMuted", "chanNames", "freePos", "chanStats"]) S[k] = { ...(S[k] || {}) };
@@ -47,8 +49,12 @@ function normS() {
   S.userPresets = [...(S.userPresets || [])];
   S.history = [...(S.history || [])];
   S.ov = { ...DEFAULTS.ov, ...(S.ov || {}) };
-  // Avant, la taille des avatars dépendait du cadre et du nombre de personnes : on reprend celle qu'on avait à cinq
-  if (!(S.ov.size > 0)) S.ov.size = ovClamp(S.ov.layout === "strip" ? Math.min(S.ov.h * 0.5, S.ov.w * 0.15) : Math.min(S.ov.w * 0.32, S.ov.h / 6.2));
+  // Hush 0.6.13 gardait une taille en pixels : on la convertit pour ne pas la perdre
+  if (S.ov.size > 0) {
+    const { w, h, size } = S.ov, auto = [Math.min(h * 0.5, w * 0.15), Math.min(w * 0.32, h / 6.2)]; // jamais touchée : on repart du cadre
+    if (!auto.some((v) => Math.abs(Math.max(24, Math.min(200, v)) - size) <= 1)) S.ov.zoom = ovZoom(size / ovBase(S.ov));
+  }
+  delete S.ov.size;
   if (!S.defaults2) { for (const k in OLD_DEFAULTS) if (S[k] === OLD_DEFAULTS[k]) S[k] = DEFAULTS[k]; S.defaults2 = true; }
   // L'ancien interrupteur « s'aplatit en rythme » devient le choix d'animation
   if (!S.avAnimMig) { if (S.squash === false) S.avAnim = "off"; S.avAnimMig = true; }
@@ -999,14 +1005,14 @@ function layout() {
     e.style.top = cy + ry * Math.sin(a) - th / 2 + "px";
   });
 }
-/* Overlay : la taille des avatars est celle choisie dans les paramètres, quel que soit le nombre de personnes.
-   C'est le cadre (invisible) qui s'agrandit ou rétrécit, depuis le coin de l'écran choisi. */
+/* Overlay : la taille des avatars vient des paramètres (Largeur, Hauteur, Agrandir ou rétrécir), jamais du nombre
+   de personnes. Si tout le monde ne tient pas dans le cadre, c'est lui qui s'étend, depuis le coin choisi. */
 let ovEditW = 0, ovNeed = "";
 function ovLayout() {
   const col = L === "column";
   const n = Math.max(1, [...tiles.values()].filter((x) => !(S.hideMuted && x.el.classList.contains("muted") && !x.el.classList.contains("me"))).length);
   // Pendant « Déplacer », la molette change le cadre : les avatars suivent
-  let c = S.ov.size * (ovEditW ? stage.clientWidth / ovEditW : 1);
+  let c = ovBase(S.ov) * S.ov.zoom * (ovEditW ? stage.clientWidth / ovEditW : 1);
   // Seule limite : l'écran lui-même (sinon des gens seraient invisibles)
   c = Math.max(16, Math.min(c, col ? (screen.height - 60) / (n * 1.22) : (screen.width - 60) / (n * 1.26 + 0.7)));
   stage.style.setProperty(col ? "--vt" : "--ctile", Math.round(c) + "px");
@@ -3117,7 +3123,7 @@ function setupMini() {
   const editing = () => document.body.classList.contains("mini-editing");
   window.studio.win.onMiniEdit((on) => {
     if (on) ovEditW = stage.clientWidth;
-    else if (ovEditW) { S.ov.size = ovClamp(S.ov.size * stage.clientWidth / ovEditW); ovEditW = 0; layout(); }
+    else if (ovEditW) { const k = stage.clientWidth / ovEditW; S.ov.w *= k; S.ov.h *= k; ovEditW = 0; layout(); }
     document.body.classList.toggle("mini-editing", on); $("#miniEdit").hidden = !on; });
   $("#miniEditDone").addEventListener("pointerdown", (e) => e.stopPropagation());
   $("#miniEditDone").onclick = () => window.studio.win.overlayDone();
@@ -3195,7 +3201,7 @@ if (PANEL) {
   window.studio.win.onOverlayEdit(setEdit);
   // L'overlay a été déplacé ou agrandi à la souris : on garde sa nouvelle place (coin le plus proche + écart) et sa taille
   window.studio.win.onOverlayMoved((p) => {
-    S.ov = { ...S.ov, pos: p.pos, x: p.x, y: p.y, w: p.w, h: p.h, size: ovClamp(S.ov.size * (p.scale || 1)), screen: p.screen ?? S.ov.screen };
+    S.ov = { ...S.ov, pos: p.pos, x: p.x, y: p.y, w: p.w, h: p.h, screen: p.screen ?? S.ov.screen };
     apply();
   });
 }
@@ -3203,7 +3209,7 @@ if (PANEL) {
 /* ——— Panneau Overlay : emplacement et affichage ——— */
 const OV_SWITCHES = { ovNames: "names", ovAnim: "anim", ovOnlyTalk: "onlyTalk", ovHideMuted: "hideMuted" };
 const OV_SEGS = { ovPos: "pos", ovLayout: "layout", ovRing: "ring" };
-const OV_RANGES = { ovX: ["x", (v) => v + " px"], ovY: ["y", (v) => v + " px"], ovSize: ["size", (v) => v + " px"], ovOpacity: ["opacity", (v) => Math.round(v * 100) + " %"] };
+const OV_RANGES = { ovX: ["x", (v) => v + " px"], ovY: ["y", (v) => v + " px"], ovW: ["w", (v) => v + " px"], ovH: ["h", (v) => v + " px"], ovZoom: ["zoom", (v) => Math.round(v * 100) + " %"], ovOpacity: ["opacity", (v) => Math.round(v * 100) + " %"] };
 const setOv = (k, v) => { S.ov = { ...S.ov, [k]: v }; apply(); };
 let ovSent = "";
 function ovUi() {
