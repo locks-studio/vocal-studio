@@ -35,7 +35,8 @@
       "icon": "../vocal-studio-app/build/icon.png",
       "banner": null,
       "notes": [
-        "Corrigé : les réglages de l'overlay remarchent dans la fenêtre des paramètres (position, taille, affichage, déplacement libre), comme ceux de l’arrière-plan, des curseurs et du bouton Discord"
+        "Overlay : tu choisis la taille des avatars dans Paramètres › Overlay, et elle ne change plus selon le nombre de personnes dans le vocal",
+        "Corrigé : les réglages ne sautent plus tout seuls quand on les modifie dans la fenêtre des paramètres"
       ],
       "artifacts": {
         "win32-x64": {
