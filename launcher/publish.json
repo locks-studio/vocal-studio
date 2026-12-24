@@ -35,7 +35,8 @@
       "icon": "../vocal-studio-app/build/icon.png",
       "banner": null,
       "notes": [
-        "Overlay : Largeur et Hauteur sont de retour dans Paramètres › Overlay, avec en plus un curseur pour l'agrandir ou le rétrécir"
+        "Overlay : Largeur et Hauteur sont de retour dans Paramètres › Overlay, avec en plus un curseur pour l'agrandir ou le rétrécir",
+        "Overlay : tu peux choisir la longueur des pseudos affichés"
       ],
       "artifacts": {
         "win32-x64": {

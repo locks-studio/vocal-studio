@@ -28,7 +28,7 @@ const SHAPES = {
 const DEFAULTS = { skin: "nuit", layout: "strip", shape: "round", bg: "pinkspace", glow: 25, speed: 1, accent: null, names: true, cards: true, hideMuted: false, panel: true, demo: false, players: 99,
   ring: "solid", pixel: false, camera: true, bgImage: null, bgColor: "#fcbbdd", bgColor2: "#9b7bff", bgZoom: 1, ringColor2: "#7c6cff", musicOn: true, lyricsOn: false, lyricsFx: "relief", lyricsSize: "1", lyricsEnergy: "1", lyricsColor: "accent", lyricsMixOff: [], lyricsPush: false, lyricsMode: "dynamic", lyricsWords: "5", lyricsSync: "0", lyricsShake: false, musicSource: "pc", volume: 0.8, playerColor: "accent", playerBg: "gradient", playerStyle: "card", zoom: 0.55, tab: "general", chanNames: {}, playerW: null, playerPos: null, autoHide: true, font: "Chomsky", showMe: false, ringColor: null, ringFrom: "origin", voiceMin: 0.4, avShadow: false, bgBlur: 0, blurType: "gaussian", musicTitle: "MADARA-OST", musicCover: null, userPresets: [], notes: {}, userGain: {}, userVol: {}, localMuted: {}, hiddenUsers: [], avBase: [], clipAudio: true, namePos: "top", nameSize: 1, freePos: {}, squash: true, history: [], nameMask: "none", glitch: "off", glitchAmt: 0.5, glitchVoice: true, joinAnim: "pop", avOutline: false, avOutlineAuto: false, nameHover: true, vertNameTop: false, glitchStyle: "rgb", perf: "auto", chanStats: {}, favChans: [], homeSide: "top", homeBg: 1, homeVeilMode: "fade", bgFade: 0, uiDa: "home", nameFit: false, sbGuests: 7, nameShift: 0, friendColors: {}, camView: "tile", camDevice: "", clipLen: "30", clipSource: "screen", replayAuto: false, reports: false, onboarded: false, adminView: true, avAnim: "db", menuFixed: true, fxTv: false, homeTv: true, hideBots: false, camRound: false, streamPos: "top", avOutlineColor: "black", avOutlineCustom: "#ff4fa3", cursor: "system", cursorColor: "#ffffff", cursorSize: 24, cursorImg: null, myCursors: [], richPresence: true, sfx: true, sfxVol: 0.7, bgFit: "cover", bgPanX: 0.5, bgPanY: 0.5, bgSound: false, bgVol: 0.5,
   // Overlay en jeu : emplacement (coin + décalage, en pixels), taille, écran, et ce qu'il affiche
-  ov: { pos: "tl", x: 24, y: 24, w: 280, h: 420, zoom: 1, screen: 0, layout: "column", ring: "same", names: true, anim: true, onlyTalk: false, hideMuted: false, opacity: 1 } };
+  ov: { pos: "tl", x: 24, y: 24, w: 280, h: 420, zoom: 1, nameLen: 32, screen: 0, layout: "column", ring: "same", names: true, anim: true, onlyTalk: false, hideMuted: false, opacity: 1 } };
 // Anciennes valeurs par défaut : un réglage jamais touché passe une fois aux nouvelles valeurs de base
 const OLD_DEFAULTS = { players: 7, zoom: 1, ring: "aura", glow: 70, voiceMin: 0.15, avShadow: true, showMe: true, playerBg: "mosaic" };
 let S = { ...DEFAULTS };
@@ -40,6 +40,8 @@ try {
 } catch {}
 // Overlay : taille des avatars d'après le cadre choisi (Largeur × Hauteur), la même pour tous (celle qu'on avait à 2 ou 3 personnes)
 const ovBase = (o) => (o.layout === "strip" ? Math.min(o.h * 0.5, o.w * 0.25, 400) : Math.min(o.w * 0.32, o.h / 2.5, 150));
+// Longueur du pseudo dans l'overlay (Paramètres › Overlay) : 32 = entier, le maximum de Discord
+const shownName = (n) => { const l = [...String(n || "")]; return MINI && !SETW && S.ov.nameLen < 32 && l.length > S.ov.nameLen ? l.slice(0, S.ov.nameLen).join("").trimEnd() + "…" : n; };
 const ovZoom = (v) => Math.round(Math.max(0.4, Math.min(3, +v || 1)) * 20) / 20; // « Agrandir ou rétrécir »
 // Chaque profil a ses propres listes (jamais partagées avec les valeurs par défaut)
 function normS() {
@@ -346,7 +348,7 @@ function updateTile(t, m) {
       anim.src = m.avatarAnim;
       av.appendChild(anim);
     }
-    t.el.querySelector(".name span").textContent = m.name;
+    t.el.querySelector(".name span").textContent = shownName(m.name);
     if (m.avatar) avatarColor(m.avatar).then((c) => c && t.el.style.setProperty("--oc-auto", c));
     else t.el.style.setProperty("--oc-auto", `hsl(${hue(m.id)} 62% 54%)`);
     t.data = { ...t.data, id: m.id, avatar: m.avatar };
@@ -1017,7 +1019,8 @@ function ovLayout() {
   c = Math.max(16, Math.min(c, col ? (screen.height - 60) / (n * 1.22) : (screen.width - 60) / (n * 1.26 + 0.7)));
   stage.style.setProperty(col ? "--vt" : "--ctile", Math.round(c) + "px");
   if (ovEditW) return;
-  const w = col ? 46 + c * 1.3 + (S.names ? Math.max(150, c * 3) : 0) : 24 + c * (n * 1.26 + 0.7);
+  const letters = Math.max(0, ...[...tiles.values()].map((x) => [...String(shownName(x.data.name) || "")].length));
+  const w = col ? 46 + c * 1.3 + (S.names ? Math.max(150, c * 3, letters * Math.max(12, c * 0.26) * (S.nameSize || 1) * 0.72) : 0) : 24 + c * (n * 1.26 + 0.7);
   const h = col ? 26 + n * c * 1.22 : 26 + c * (S.names ? 1.9 : 1.4);
   const need = Math.ceil(w) + "x" + Math.ceil(h);
   if (need !== ovNeed) { ovNeed = need; window.studio.win.overlayNeed(Math.ceil(w), Math.ceil(h)); }
@@ -2947,7 +2950,7 @@ function maskNames(t) {
       const slow = Math.pow(0.5 + 0.5 * Math.sin((t / 2400) * Math.PI * 2 + tile.seed), 2);
       if (t < (tile.snowNext || 0)) continue;
       tile.snowNext = t + 35 + 420 * slow;
-      span.textContent = snowName(tile.data.name, slow);
+      span.textContent = snowName(shownName(tile.data.name), slow);
       tile.scrambled = true;
     }
   } else {
@@ -2955,8 +2958,8 @@ function maskNames(t) {
     lastScramble = t;
     for (const tile of tiles.values()) {
       const span = tile.nameSpan || (tile.nameSpan = tile.el.querySelector(".name span"));
-      if (glitch) { span.textContent = Math.random() < 0.15 ? tile.data.name : scramble(tile.data.name); tile.scrambled = true; }
-      else if (tile.scrambled) { span.textContent = tile.data.name; tile.scrambled = false; }
+      if (glitch) { span.textContent = Math.random() < 0.15 ? shownName(tile.data.name) : scramble(shownName(tile.data.name)); tile.scrambled = true; }
+      else if (tile.scrambled) { span.textContent = shownName(tile.data.name); tile.scrambled = false; }
     }
   }
   if (snow && t - lastScramble < 70) return;
@@ -3051,6 +3054,7 @@ function miniLook() {
   S.players = 99; S.camera = false; S.zoom = 1;
   S.panel = false; S.musicOn = false;
   if (o.ring !== "same") S.ring = o.ring;
+  for (const t of tiles.values()) t.scrambled = true; // pseudos réécrits à la bonne longueur (maskNames)
   S.names = !!o.names; S.hideMuted = !!o.hideMuted;
   if (!o.anim) S.avAnim = "off";
   document.body.style.opacity = Math.max(0.2, Math.min(1, +o.opacity || 1));
@@ -3209,7 +3213,7 @@ if (PANEL) {
 /* ——— Panneau Overlay : emplacement et affichage ——— */
 const OV_SWITCHES = { ovNames: "names", ovAnim: "anim", ovOnlyTalk: "onlyTalk", ovHideMuted: "hideMuted" };
 const OV_SEGS = { ovPos: "pos", ovLayout: "layout", ovRing: "ring" };
-const OV_RANGES = { ovX: ["x", (v) => v + " px"], ovY: ["y", (v) => v + " px"], ovW: ["w", (v) => v + " px"], ovH: ["h", (v) => v + " px"], ovZoom: ["zoom", (v) => Math.round(v * 100) + " %"], ovOpacity: ["opacity", (v) => Math.round(v * 100) + " %"] };
+const OV_RANGES = { ovX: ["x", (v) => v + " px"], ovY: ["y", (v) => v + " px"], ovW: ["w", (v) => v + " px"], ovH: ["h", (v) => v + " px"], ovNameLen: ["nameLen", (v) => (v >= 32 ? "entier" : v + (v > 1 ? " lettres" : " lettre"))], ovZoom: ["zoom", (v) => Math.round(v * 100) + " %"], ovOpacity: ["opacity", (v) => Math.round(v * 100) + " %"] };
 const setOv = (k, v) => { S.ov = { ...S.ov, [k]: v }; apply(); };
 let ovSent = "";
 function ovUi() {
@@ -3220,6 +3224,7 @@ function ovUi() {
   for (const [id, k] of Object.entries(OV_SEGS)) $("#" + id).querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", x.dataset.v === o[k]));
   for (const [id, [k, fmt]] of Object.entries(OV_RANGES)) { $("#" + id).value = o[k]; $("#" + id + "Out").textContent = fmt(+o[k]); }
   // Au centre, le décalage n'a pas de sens dans ce sens-là
+  $("#ovNameLenRow").hidden = !o.names;
   $("#ovXRow").hidden = o.pos[1] === "c"; $("#ovYRow").hidden = o.pos[0] === "m";
   if ($("#ovScreen").value !== String(o.screen)) $("#ovScreen").value = String(o.screen);
   const sent = JSON.stringify([o.pos, o.x, o.y, o.w, o.h, o.screen]);
