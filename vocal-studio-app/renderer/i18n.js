@@ -7,7 +7,7 @@ const I18N = (() => {
   const EN = {
     // ——— Général ———
     "Basique": "Basic", "Overlay": "Overlay", "Overlay en jeu": "In-game overlay", "Emplacement": "Position", "Coin de l'écran": "Screen corner",
-    "Écart avec le bord (côté)": "Distance from the side edge", "Écart avec le bord (haut ou bas)": "Distance from the top or bottom edge", "Largeur": "Width", "Hauteur": "Height", "Agrandir ou rétrécir": "Make bigger or smaller", "La taille ne dépend pas du nombre de personnes, sauf si tout le monde ne tient pas sur l'écran.": "The size does not depend on how many people there are, unless they don't all fit on the screen.",
+    "Écart avec le bord (côté)": "Distance from the side edge", "Écart avec le bord (haut ou bas)": "Distance from the top or bottom edge", "Largeur": "Width", "Hauteur": "Height", "Agrandir ou rétrécir": "Make bigger or smaller", "Longueur du pseudo": "Name length", "entier": "full", "La taille ne dépend pas du nombre de personnes, sauf si tout le monde ne tient pas sur l'écran.": "The size does not depend on how many people there are, unless they don't all fit on the screen.",
     "Colonne": "Column", "Comme Hush": "Same as Hush", "Animation selon la voix": "Voice-driven animation", "Seulement ceux qui parlent": "Only people talking",
     "Cacher les membres muets": "Hide muted members", "Opacité": "Opacity", "L'avatar bouge": "Avatar movement", "Selon le volume": "With the volume", "En rythme": "In rhythm", "Immobile": "Still",
     "En haut à gauche": "Top left", "En haut au centre": "Top center", "En haut à droite": "Top right", "Au milieu à gauche": "Middle left", "Au centre": "Center", "Au milieu à droite": "Middle right",
@@ -150,6 +150,7 @@ const I18N = (() => {
 
   // Textes dont une partie change (noms, nombres)
   const RX = [
+    [/^(\d+) lettres$/, "$1 letters"], [/^(\d+) lettre$/, "$1 letter"],
     [/^Mise à jour impossible pour l'instant : tu gardes la (.+)\.$/, "Update not possible right now: you keep version $1."],
     [/^Afficher le joueur masqué$/, "Show the hidden player"], [/^Afficher les (\d+) joueurs masqués$/, "Show the $1 hidden players"], [/^Ambiance (.+)$/, "$1 theme"],
     [/^(.+) · (.+) · connecté en tant que (.+)$/, (m, a, b, c) => `${tr(a)} · ${tr(b)} · logged in as ${c}`], [/^(Connexion directe \(RPC\)|Avec le bot Hush|Mode démo \(joueurs fictifs\)) · (.+)$/, (m, a, b) => `${tr(a)} · ${tr(b)}`],
