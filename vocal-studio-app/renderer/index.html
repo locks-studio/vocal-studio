@@ -715,9 +715,13 @@
             <input type="range" id="ovX" min="0" max="800" step="2"></div>
             <div id="ovYRow"><div class="label"><label for="ovY">Écart avec le bord (haut ou bas)</label><output id="ovYOut"></output></div>
             <input type="range" id="ovY" min="0" max="800" step="2"></div>
-            <div class="label"><label for="ovSize">Taille des avatars</label><output id="ovSizeOut"></output></div>
-            <input type="range" id="ovSize" min="24" max="200" step="2">
-            <p class="hint">La taille reste la même, qu'il y ait 1 ou 10 personnes dans le vocal.</p>
+            <div class="label"><label for="ovW">Largeur</label><output id="ovWOut"></output></div>
+            <input type="range" id="ovW" min="120" max="1200" step="10">
+            <div class="label"><label for="ovH">Hauteur</label><output id="ovHOut"></output></div>
+            <input type="range" id="ovH" min="80" max="1400" step="10">
+            <div class="label"><label for="ovZoom">Agrandir ou rétrécir</label><output id="ovZoomOut"></output></div>
+            <input type="range" id="ovZoom" min="0.4" max="3" step="0.05">
+            <p class="hint">La taille ne dépend pas du nombre de personnes, sauf si tout le monde ne tient pas sur l'écran.</p>
             <p class="hint">Pendant que tu règles, le cadre de l'overlay s'affiche en pointillés pour voir où il est.</p>
           </div>
           <h4 class="sec">Affichage</h4>
